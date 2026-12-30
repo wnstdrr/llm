@@ -1,0 +1,408 @@
+.\" Preview with: man ./man/llm.1
+.TH LLM 1 2026-12-29 "llm 0.1.0" "User Commands"
+.SH NAME
+llm \- give a local Ollama model tools to work on the files in a directory
+.SH SYNOPSIS
+.B llm
+.RI [ options ]
+.RI [ prompt ]
+.br
+.B llm \-c
+.RI [ hash ]
+.RI [ options ]
+.RI [ prompt ]
+.SH DESCRIPTION
+.B llm
+connects to Ollama, gives a model tools for working in a directory, the
+.IR workspace ,
+and runs the loop until the model has an answer.
+.PP
+With a
+.IR prompt ,
+it answers that and exits.
+The answer goes to standard output and everything else to standard error.
+Input from a pipe is added to the prompt.
+Without a prompt, it starts a chat; see
+.BR "CHAT COMMANDS" .
+.PP
+You see every tool call, and then the answer.
+There is no limit on the number of steps.
+Ctrl-C stops the current reply or command.
+When the context fills up, the model summarizes the older steps and goes on with
+the summary, your request, and your short earlier messages.
+.SH OPTIONS
+.TP
+.BR \-m ", " \-\-model " \fImodel\fR"
+The model to use.
+It must support tools.
+The default is the newest installed one that does.
+.TP
+.BR \-c ", " \-\-continue " [\fIhash\fR]"
+Continue the last session in this directory, or the one with this
+.IR hash ,
+of which the first 8 characters are enough.
+See
+.BR SESSIONS .
+.TP
+.B \-\-no\-save
+Do not save the session.
+.TP
+.BR \-C ", " \-\-dir " \fIdir\fR"
+The workspace.
+The default is the current directory, or that of the session to continue.
+.TP
+.BI \-\-host " address"
+The address of the Ollama server.
+The default is
+.BR 127.0.0.1:11434 .
+.TP
+.BI \-\-searxng " address"
+The address of the SearXNG server used for web searches.
+The default is
+.BR http://127.0.0.1:8888 .
+.TP
+.BI \-\-num\-ctx " tokens"
+The size of the context window, at least 1024.
+The default is 16384.
+A larger one needs more memory.
+.TP
+.BI \-\-keep\-alive " time"
+How long the model stays loaded when idle, such as
+.BR 30m ,
+.BR 0 ,
+or
+.B \-1
+for always.
+Longer avoids a slow start, but keeps the memory in use.
+The default is
+.BR 30m .
+.TP
+.BI \-\-think " level"
+For models that support thinking:
+.BR true ,
+.BR false ,
+.BR low ,
+.BR medium ,
+.B high
+or
+.BR max .
+.B false
+is faster but less thorough.
+.TP
+.BR \-\-terse " " on | off
+Save tokens with replies in as few words as possible, and command output without
+the noise.
+The default is
+.BR on .
+Small models can get worse with it; if answers seem wrong, try
+.BR off .
+.TP
+.BI \-\-system " text"
+Replace the built-in system prompt.
+.TP
+.BI \-\-allow " rule"
+Allow matching tool calls without asking.
+Can be repeated.
+See
+.BR RULES .
+.TP
+.BI \-\-deny " rule"
+Never allow matching tool calls, even with
+.BR \-\-bypass\-permissions .
+Can be repeated.
+.TP
+.BI \-\-confidence " n"
+Run a tool call without asking if the model is at least this confident that it is
+right, from 0.5 to 1.
+The default is
+.BR off .
+See
+.BR CONFIDENCE .
+.TP
+.B \-\-bypass\-permissions
+Run every tool call without asking, including shell commands, except what a rule
+denies.
+Use this only where you would accept any command, such as in a container.
+.TP
+.BR \-h ", " \-\-help
+Show a summary of the options.
+.TP
+.BR \-V ", " \-\-version
+Show the version.
+.SH CHAT COMMANDS
+.TP
+.BR /model " [\fIname\fR]"
+Show the installed models, or switch to one.
+.TP
+.B /undo
+Undo the file edits of the last request.
+Can be repeated.
+This does not cover shell commands.
+.TP
+.B /tools
+List the tools the model can call.
+.TP
+.B /rules
+List what is allowed or denied without asking.
+.TP
+.BR /confidence " [\fIn\fR | " off ]
+Show or set how confident the model must be to act without asking.
+.TP
+.BR /terse " [" on | off ]
+Show or set whether to save tokens.
+.TP
+.B /compact
+Replace all but the end of the conversation with a summary.
+.TP
+.BR /resume " [\fIhash\fR]"
+Show earlier sessions in this directory, or continue one.
+.TP
+.B /clear
+Start a new conversation.
+The old one stays saved.
+.TP
+.B /help
+List these commands.
+.TP
+.B /exit
+Quit.
+Ctrl-D does the same.
+.SH TOOLS
+These run without asking:
+.BR read_file ,
+.BR list_files ,
+.B search
+and
+.BR git ,
+which only looks.
+.PP
+These ask first:
+.BR write_file ,
+.BR edit_file ,
+.BR shell ,
+.BR web_search ,
+.BR web_fetch ,
+and the tools of MCP servers.
+Answer
+.B y
+to run the call,
+.B n
+to refuse it, or
+.B a
+to also stop being asked about calls like it for the rest of the session.
+.PP
+File tools cannot leave the workspace.
+.B shell
+can: it runs with your full permissions.
+.PP
+The first time
+.B web_fetch
+reads a page on a site, it reads the site's
+.I llms.txt
+first, if there is one.
+.SH SESSIONS
+Conversations are saved after every step.
+Each has a hash, which
+.B llm
+shows when it exits and which stays the same when you continue.
+.PP
+Sessions contain everything the model has seen, including file contents.
+Only you can read them.
+They are deleted 30 days after their last use.
+.SH RULES
+A rule is the name of a tool, optionally followed by what the call must match.
+A
+.B *
+at the end matches anything.
+In
+.IR \(ti/.config/llm/rules ,
+each line is
+.B allow
+or
+.B deny
+and a rule:
+.PP
+.RS 4
+.nf
+# Allowed without asking
+allow shell cargo test *
+allow edit_file src/*
+allow web_fetch https://docs.rs/*
+
+# Never allowed, even with \-\-bypass\-permissions
+deny shell git push
+.fi
+.RE
+.PP
+.B deny
+wins over
+.BR allow .
+It is a guard against mistakes: there are ways to hide a command from it.
+A command with
+.BR && ,
+.BR | ,
+.BR > ,
+.B $
+or similar never matches an
+.B allow
+rule that ends in
+.BR * .
+.SH CONFIDENCE
+With
+.B \-\-confidence 0.95
+or
+.BR "/confidence 0.95" ,
+.B llm
+asks the model about each call that would need your approval: is this action
+right, did the user ask for it, does it do anything else, does it contain a
+mistake?
+The confidence comes from the probabilities of "yes" and "no".
+If it reaches the threshold, the call runs; otherwise you are asked as usual.
+.PP
+A low confidence does not mean that a call is wrong.
+A high one is no guarantee either: a model can be confident and wrong.
+Larger models are better at this.
+.PP
+Rules come first.
+Calls to MCP servers, writing inside
+.I .git
+or to
+.IR ~/.config/llm ,
+and calls too long to judge always ask.
+.SH HOOKS
+Hooks are commands that run by themselves, without asking.
+They are listed in
+.IR \(ti/.config/llm/hooks.json :
+.PP
+.RS 4
+.nf
+[
+  { "on": "edit", "files": ["*.rs"], "run": "rustfmt \e"$LLM_FILE\e"" },
+  { "on": "finish", "dir": "\(ti/code/llm", "run": "mise run check" }
+]
+.fi
+.RE
+.PP
+.B edit
+runs after each change to a file, whose path is in
+.BR LLM_FILE .
+.B finish
+runs when the model wants to answer and something in the workspace has changed.
+If a hook fails, the model sees its output.
+.B files
+and
+.B dir
+limit a hook to certain files or one directory.
+.SH EXIT STATUS
+.TP
+.B 0
+The model answered, or the chat ended.
+.TP
+.B 1
+An error occurred, or the model stopped without an answer.
+.TP
+.B 2
+The options were wrong.
+.TP
+.B 130
+Interrupted with Ctrl-C.
+.SH ENVIRONMENT
+An option on the command line wins over its variable.
+.TP
+.B LLM_MODEL
+The same as
+.BR \-\-model .
+.TP
+.B LLM_CONFIDENCE
+The same as
+.BR \-\-confidence .
+.TP
+.B LLM_TERSE
+The same as
+.BR \-\-terse .
+.TP
+.B OLLAMA_KEEP_ALIVE
+The same as
+.BR \-\-keep\-alive .
+.TP
+.B OLLAMA_HOST
+The same as
+.BR \-\-host .
+.TP
+.B SEARXNG_URL
+The same as
+.BR \-\-searxng .
+.TP
+.B NO_COLOR
+If set, do not use colors.
+.TP
+.B XDG_CONFIG_HOME
+Used instead of
+.IR \(ti/.config .
+.TP
+.B XDG_STATE_HOME
+Used instead of
+.IR \(ti/.local/state .
+.SH FILES
+.TP
+.I \(ti/.config/llm/rules
+What to allow or deny; see
+.BR RULES .
+.TP
+.I \(ti/.config/llm/hooks.json
+Commands that run by themselves; see
+.BR HOOKS .
+.TP
+.I \(ti/.config/llm/mcp.json
+Remote MCP servers whose tools the model can use.
+.TP
+.I \(ti/.config/llm/AGENTS.md
+Instructions for the model in all projects.
+.TP
+.I AGENTS.md
+Instructions for one project.
+They are read from each directory between the top of the Git repository and the
+workspace.
+.TP
+.I \(ti/.local/state/llm/sessions
+Saved sessions.
+.SH EXAMPLES
+Chat in the current directory:
+.PP
+.RS 4
+.nf
+llm
+.fi
+.RE
+.PP
+Review a change:
+.PP
+.RS 4
+.nf
+git diff | llm "review this" > review.md
+.fi
+.RE
+.PP
+Let the model run the tests without asking:
+.PP
+.RS 4
+.nf
+llm \-\-allow "shell cargo test *" "fix the failing test"
+.fi
+.RE
+.PP
+Go on with a certain session, from any directory:
+.PP
+.RS 4
+.nf
+llm \-c 5f0c9a7e "now fix it"
+.fi
+.RE
+.SH SEE ALSO
+.BR git (1)
+.PP
+.I https://ollama.com
+.br
+.I https://docs.searxng.org
+.br
+.I https://llmstxt.org

@@ -1,0 +1,73 @@
+[tools]
+rust = { version = "1.101.0", profile = "minimal", components = "clippy,rustfmt" }
+
+[tasks.dev]
+description = "Run release llm from source"
+run = "cargo run --release --"
+raw = true
+raw_args = true
+
+[tasks.install]
+description = "Install llm with the dependency versions from Cargo.lock, and its man page"
+run = ["cargo install --locked --path .", { task = "install:man" }]
+
+[tasks."install:man"]
+description = "Install the man page next to the program, where man finds it"
+run = """
+man="${CARGO_INSTALL_ROOT:-${CARGO_HOME:-$HOME/.cargo}}/share/man/man1"
+mkdir -p "$man"
+install -m 644 man/llm.1 "$man/llm.1"
+echo "installed $man/llm.1"
+"""
+
+[tasks.check]
+description = "Lint/Test vertification"
+run = [{ task = "lint" }, { task = "test" }]
+
+[tasks.lint]
+description = "Check formatting and run linter"
+run = [
+  "cargo fmt --check",
+  "cargo clippy --locked --all-targets -- -D warnings",
+]
+
+[tasks.test]
+description = "Run the tests"
+run = "cargo test --locked"
+
+[tasks.fmt]
+description = "Format the code"
+run = "cargo fmt"
+
+[tasks."bench:save"]
+description = "Run the benchmarks and save them as the new baseline"
+run = "cargo bench --locked -- --save-baseline before"
+
+[tasks."bench:compare"]
+description = "Run the benchmarks and compare them with the baseline"
+run = "cargo bench --locked -- --baseline before"
+
+[tasks."bench:confidence"]
+description = "Measure how well a model judges tool calls: mise run bench:confidence qwen3"
+usage = 'arg "<model>"'
+run = "LLM_BENCH_MODEL=${usage_model?} cargo bench --locked --bench confidence"
+
+[tasks."bench:answers"]
+description = "Measure how often answers are right: mise run bench:answers qwen3 before"
+usage = '''
+arg "<model>"
+arg "[label]" default="now"
+'''
+run = "LLM_BENCH_MODEL=${usage_model?} LLM_BENCH_LABEL=${usage_label?} cargo bench --locked --bench answers"
+
+[tasks."search:up"]
+description = "Start SearXNG for web searches"
+run = "docker compose -f searxng/compose.yml up -d"
+
+[tasks."search:down"]
+description = "Stop and remove SearXNG"
+run = "docker compose -f searxng/compose.yml down"
+
+[tasks."search:test"]
+description = "Check that searching works"
+run = "docker compose -f searxng/compose.yml up -d && cargo test --locked -- --ignored"

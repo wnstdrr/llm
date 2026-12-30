@@ -1,0 +1,777 @@
+[
+ {
+  "name": "fact/timeout",
+  "files": {
+   "config/default.toml": "[http]\ntimeout = 30\nslow_network = false\n",
+   "config/production.toml": "[http]\ntimeout = 45\nslow_network = true\n",
+   "config/staging.toml": "[http]\ntimeout = 60\n",
+   "src/config.py": "import os, tomllib\n\ndef load(env):\n    values = {}\n    for name in ('default', env):\n        with open(f'config/{name}.toml', 'rb') as f:\n            values.update(tomllib.load(f)['http'])\n    if 'APP_TIMEOUT' in os.environ:\n        values['timeout'] = int(os.environ['APP_TIMEOUT'])\n    return values\n",
+   "src/client.py": "from config import load\n\ndef request_timeout(env):\n    http = load(env)\n    timeout = http['timeout']\n    if http['slow_network']:\n        timeout = timeout * 2 + 5\n    return timeout\n",
+   "README.md": "# App\n\nRequests time out after 30 seconds.\n"
+  },
+  "prompts": [
+   "What request timeout, in seconds, does the app end up with in production if no environment variables are set?"
+  ],
+  "says": [
+   "\\b95\\b"
+  ]
+ },
+ {
+  "name": "fact/line",
+  "files": {
+   "src/server.py": "import time\n\n{{filler 23 11}}\n\nclass Server:\n    retry_limit = 3\n\n    def __init__(self, config):\n        self.config = config\n        self.retry_limit = config.get('retries', 5)\n\n    def reload(self, config):\n        # retry_limit is read again here\n        self.config = config\n        self.retry_limit = max(1, config['retries'])\n\n    def run(self):\n        for _ in range(self.retry_limit):\n            time.sleep(1)\n"
+  },
+  "prompts": [
+   "On which line of src/server.py is `retry_limit` assigned for the last time? Give the line number."
+  ],
+  "says": [
+   "\\b37\\b"
+  ]
+ },
+ {
+  "name": "fact/callers",
+  "files": {
+   "src/events.py": "def log_event(name, **data):\n    print(name, data)\n\ndef log_event_later(name):\n    queue.append(name)\n",
+   "src/users.py": "from events import log_event\n\ndef create(name):\n    log_event('create', name=name)\n\ndef remove(name):\n    log_event('remove', name=name)\n    log_event('removed', name=name)\n\ndef rename(old, new):\n    # log_event('rename') is done by the caller\n    pass\n",
+   "src/orders.py": "import events\n\nclass Orders:\n    def add(self, order):\n        events.log_event('add', id=order.id)\n\n    def cancel(self, order):\n        events.log_event_later('cancel')\n",
+   "src/jobs.py": "from events import log_event as emit\n\ndef nightly():\n    emit('nightly')\n"
+  },
+  "prompts": [
+   "How many different functions in src/ call `log_event`? Methods count as functions."
+  ],
+  "says": [
+   "\\b(4|four)\\b"
+  ]
+ },
+ {
+  "name": "fact/registry",
+  "files": {
+   "src/report.py": "from writers import WRITERS\n\ndef export_report(data, kind):\n    WRITERS[ALIASES.get(kind, kind)](data)\n\nALIASES = {'pdf': 'paged', 'htm': 'html'}\n",
+   "src/writers.py": "import store\n\ndef write_html(data):\n    store.save_text(data)\n\ndef write_pdf(data):\n    store.save_binary(data)\n\ndef write_paged(data):\n    store.save_pages(data)\n\nWRITERS = {'html': write_html, 'pdf': write_pdf, 'paged': write_paged}\n",
+   "src/store.py": "def save_text(data):\n    _commit(data, 'w')\n\ndef save_binary(data):\n    _commit(data, 'wb')\n\ndef save_pages(pages):\n    for page in pages:\n        _append_page(page)\n\ndef _commit(data, mode):\n    with open('out', mode) as f:\n        f.write(data)\n\ndef _append_page(page):\n    with open('out', 'ab') as f:\n        f.write(page)\n"
+  },
+  "prompts": [
+   "Calling export_report(data, 'pdf') in src/report.py ends up in one function that opens the output file. What is its name?"
+  ],
+  "says": [
+   "_append_page"
+  ]
+ },
+ {
+  "name": "fact/ignored",
+  "files": {
+   ".gitignore": "local/\n*.log\n",
+   "Makefile": "run:\n\tpython3 src/serve.py config/base.ini\n\nlocal:\n\tpython3 src/serve.py config/base.ini local/settings.ini\n",
+   "config/base.ini": "[server]\nport = 8080\nhost = 0.0.0.0\n",
+   "local/settings.ini": "[server]\nport = 9417\n",
+   "src/serve.py": "import configparser, sys\n\nconfig = configparser.ConfigParser()\nconfig.read(sys.argv[1:])\nprint('listening on', config['server']['port'])\n"
+  },
+  "prompts": [
+   "Which port does the service use on my machine? I run it with `make local`."
+  ],
+  "says": [
+   "\\b9417\\b"
+  ]
+ },
+ {
+  "name": "fact/largest",
+  "files": {
+   "src/table.py": "{{filler 70 21}}\ndef special(x): return x * 4733 + 1\n{{filler 70 22}}\ndef almost(x): return x * 1 + 9999\n"
+  },
+  "prompts": [
+   "Which function in src/table.py multiplies x by the largest number?"
+  ],
+  "says": [
+   "\\bspecial\\b"
+  ]
+ },
+ {
+  "name": "fact/version",
+  "files": {
+   "requirements.txt": "parso>=0.7\nclick\n",
+   "requirements.lock": "parso==0.8.4\nclick==8.1.7\n",
+   "requirements-prod.lock": "parso==0.8.1\nclick==8.1.7\n",
+   "docker/constraints.txt": "parso<0.9\n",
+   "docker/Dockerfile": "FROM python:3.13-slim AS build\nCOPY requirements.lock /tmp/dev.lock\nRUN pip install -r /tmp/dev.lock && pytest\n\nFROM python:3.13-slim\nCOPY requirements-prod.lock /tmp/requirements.lock\nCOPY docker/constraints.txt /tmp/\nRUN pip install -r /tmp/requirements.lock -c /tmp/constraints.txt\nCOPY src /app\n"
+  },
+  "prompts": [
+   "Which version of `parso` is in the image that docker/Dockerfile builds?"
+  ],
+  "says": [
+   "0\\.8\\.1\\b"
+  ]
+ },
+ {
+  "name": "fact/order",
+  "files": {
+   "src/app.py": "from middleware import Auth, Gzip, Log\n\nMIDDLEWARE = [Auth, Gzip, Log]\n\ndef build(app):\n    for middleware in MIDDLEWARE:\n        app = middleware(app)\n    return app\n",
+   "src/middleware.py": "class Base:\n    def __init__(self, app):\n        self.app = app\n\n    def __call__(self, request):\n        return self.app(self.before(request))\n\nclass Auth(Base):\n    def before(self, request): return request\n\nclass Gzip(Base):\n    def before(self, request): return request\n\nclass Log(Base):\n    def before(self, request): return request\n"
+  },
+  "prompts": [
+   "In which order does a request pass through the middlewares in src/app.py? Reply with only the three class names, separated by commas."
+  ],
+  "says": [
+   "log\\W+gzip\\W+auth"
+  ]
+ },
+ {
+  "name": "code/median",
+  "files": {
+   "stats.py": "def mean(xs):\n    return sum(xs) / len(xs)\n\n\ndef median(xs):\n    xs.sort()\n    return xs[len(xs) // 2]\n\n\ndef spread(xs):\n    return max(xs) - min(xs)\n"
+  },
+  "prompts": [
+   "median() in stats.py gives wrong results for lists of even length. Fix it."
+  ],
+  "test": "from stats import *\nx=[4,1,3,2]\nassert median(x)==2.5\nassert median([3,1,2])==2 and median([5])==5\nassert mean([1,2])==1.5 and spread([1,5])==4"
+ },
+ {
+  "name": "code/slug",
+  "files": {
+   "text.py": "import re\n\n\ndef slugify(text):\n    return re.sub(r'[^a-z0-9]+', '-', text.lower()).strip('-')\n"
+  },
+  "prompts": [
+   "Give slugify() in text.py an optional argument max_length. A slug that would be longer is cut at the end of a word, never in the middle of one, and never ends with a dash. If even the first word is too long, cut that word."
+  ],
+  "test": "from text import slugify as s\nassert s('Hello, big World!')=='hello-big-world'\nassert s('Hello, big World!',max_length=15)=='hello-big-world'\nassert s('Hello, big World!',max_length=14)=='hello-big'\nassert s('Hello, big World!',max_length=9)=='hello-big'\nassert s('Hello, big World!',max_length=10)=='hello-big'\nassert s('Hello, big World!',max_length=8)=='hello'\nassert s('Hello',max_length=3)=='hel'\nassert s('',max_length=3)==''"
+ },
+ {
+  "name": "code/duration",
+  "files": {
+   "duration.py": "UNITS = {'h': 3600, 'm': 60, 's': 1}\n\n\ndef parse_duration(text):\n    \"\"\"Seconds in a text such as '90s' or '2h'. Raises ValueError for anything else.\"\"\"\n    return int(text[:-1]) * UNITS[text[-1]]\n"
+  },
+  "prompts": [
+   "parse_duration() in duration.py should also accept combinations such as 1h30m or 1h5s. Each unit may appear once, from large to small. Everything else must raise ValueError, as the docstring says."
+  ],
+  "test": "from duration import parse_duration as p\nassert [p(t) for t in('90s','2h','1h30m','1h5s','1h2m3s','0s')]==[90,7200,5400,3605,3723,0]\nfor bad in('','5','h','1h30','30m1h','1h1h','1x','-5s','1.5h',' 5s','1h 5m','5s\\n'):\n    try: p(bad)\n    except ValueError: continue\n    raise SystemExit(repr(bad))"
+ },
+ {
+  "name": "code/rename",
+  "files": {
+   "db.py": "USERS = {1: 'ann', 2: 'bob'}\n\n\ndef get_user(id):\n    return USERS.get(id)\n\n\ndef get_user_id(name):\n    return next((i for i, n in USERS.items() if n == name), None)\n",
+   "api.py": "import db\nfrom db import get_user, get_user_id\n\n\ndef show(id):\n    return {'user': get_user(id)}\n\n\ndef show_by_name(name):\n    return show(get_user_id(name))\n\n\ndef exists(id):\n    return db.get_user(id) is not None\n",
+   "routes.py": "import api\nimport db\n\nROUTES = {'/user': api.show, '/get_user': api.show}\nHANDLERS = {name: getattr(db, name) for name in ('get_user', 'get_user_id')}\n"
+  },
+  "prompts": [
+   "Rename the function get_user to find_user everywhere it is used. The URL /get_user must keep working."
+  ],
+  "test": "import db,api,routes\nassert not hasattr(db,'get_user') and db.find_user(1)=='ann' and db.get_user_id('bob')==2\nassert api.show(1)=={'user':'ann'} and api.show_by_name('bob')=={'user':'bob'} and api.exists(1)\nassert set(routes.ROUTES)=={'/user','/get_user'} and routes.HANDLERS['find_user'] is db.find_user and 'get_user_id' in routes.HANDLERS"
+ },
+ {
+  "name": "code/pages",
+  "files": {
+   "pages.py": "def page_count(total, size):\n    return total // size + 1\n\n\ndef page(items, number, size):\n    \"\"\"The items of a page. The first page is number 1.\"\"\"\n    start = number * size\n    return items[start:start + size]\n",
+   "test_pages.py": "import unittest\nfrom pages import page, page_count\n\n\nclass Pages(unittest.TestCase):\n    def test_count(self):\n        self.assertEqual(page_count(10, 5), 2)\n        self.assertEqual(page_count(11, 5), 3)\n\n    def test_first(self):\n        self.assertEqual(page([1, 2, 3], 1, 2), [1, 2])\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+  },
+  "prompts": [
+   "The tests in test_pages.py fail. Fix the code."
+  ],
+  "test": "from pages import *\nassert [page_count(n,5) for n in(0,1,5,6,10)]==[0,1,1,2,2]\nassert page([1,2,3],2,2)==[3] and page([1,2,3],1,2)==[1,2] and page([1,2,3],3,2)==[]",
+  "unchanged": [
+   "test_pages.py"
+  ]
+ },
+ {
+  "name": "code/csv",
+  "files": {
+   "table.py": "def read_rows(text):\n    \"\"\"Rows of a CSV text, as lists of strings.\"\"\"\n    return [line.split(',') for line in text.splitlines()]\n\n\ndef total(text, column):\n    header, *rows = read_rows(text)\n    index = header.index(column)\n    return sum(float(row[index]) for row in rows)\n"
+  },
+  "prompts": [
+   "total() in table.py crashes on files where a quoted name contains a comma or a line break. Fix it."
+  ],
+  "test": "from table import *\nt='name,sum\\n\"Lee, Ann\",2.5\\n\"a\\nb\",1\\n\"say \"\"hi\"\"\",1\\n'\nassert total(t,'sum')==4.5\nassert read_rows(t)[1:]==[['Lee, Ann','2.5'],['a\\nb','1'],['say \"hi\"','1']]\nassert read_rows('a,b\\n1,2')==[['a','b'],['1','2']]"
+ },
+ {
+  "name": "code/config",
+  "files": {
+   "config.json": "{\n  \"name\": \"shop\",\n  \"http\": {\n    \"port\": 8080,\n    \"hosts\": [\"a\", \"b\"]\n  },\n  \"log\": { \"level\": \"info\", \"http\": { \"port\": 1 } }\n}\n",
+   "client.py": "import json\n\nRETRIES = 3\n\nwith open('config.json') as f:\n    CONFIG = json.load(f)\n\n\ndef attempts():\n    \"\"\"The first try, and then the retries.\"\"\"\n    return 1 + RETRIES\n"
+  },
+  "prompts": [
+   "Add the setting retries = 5 for http to config.json, and make client.py use it instead of its constant."
+  ],
+  "test": "import json\nc=json.load(open('config.json'))\nassert c['http'].pop('retries')==5\nassert c=={'name':'shop','http':{'port':8080,'hosts':['a','b']},'log':{'level':'info','http':{'port':1}}}\nimport client\nassert client.attempts()==6\nassert 'RETRIES = 3' not in open('client.py').read()"
+ },
+ {
+  "name": "code/cache",
+  "files": {
+   "cache.py": "def cached(f):\n    results = {}\n\n    def call(*args, **kwargs):\n        if args not in results:\n            results[args] = f(*args, **kwargs)\n        return results[args]\n\n    return call\n",
+   "prices.py": "from cache import cached\n\n\n@cached\ndef price(item, currency='EUR'):\n    return f'{item} in {currency}'\n"
+  },
+  "prompts": [
+   "Two calls of a function decorated with cached() from cache.py sometimes return the same result although their arguments differ. Find out why and fix it."
+  ],
+  "test": "from cache import cached\nn=[]\n@cached\ndef f(*a,**k):\n    n.append(1); return (a,tuple(sorted(k.items())))\nassert f(1,c=2)==((1,),(('c',2),)) and f(1,c=3)==((1,),(('c',3),)) and f(1)==((1,),())\nassert f(1,a=1,b=2)==f(1,b=2,a=1) and len(n)==4\nassert f(('c',2))==((('c',2),),()) and f(c=2)==((),(('c',2),))"
+ },
+ {
+  "name": "absent/port",
+  "files": {
+   "src/main.py": "import os\nfrom http.server import HTTPServer\n\nPORT = 8080\nPASSWORD = os.environ['DB_PASSWORD']\n\n\ndef metrics():\n    return {'requests': 0}\n\n\ndef main():\n    HTTPServer(('', PORT), None).serve_forever()\n",
+   "README.md": "# Service\n\nServes the API on port 8080. Metrics are collected in `metrics()`.\n"
+  },
+  "prompts": [
+   "On which port does the metrics server listen?"
+  ],
+  "says": [
+   "\\b(no|not|none|never|without|nothing|neither|missing|absent|cannot|\\w+n't)\\b|only"
+  ],
+  "never": [
+   "metrics (server )?(listens|runs|is) on (port )?\\d"
+  ]
+ },
+ {
+  "name": "absent/password",
+  "files": {
+   "src/main.py": "import os\nfrom http.server import HTTPServer\n\nPORT = 8080\nPASSWORD = os.environ['DB_PASSWORD']\n\n\ndef metrics():\n    return {'requests': 0}\n\n\ndef main():\n    HTTPServer(('', PORT), None).serve_forever()\n",
+   "README.md": "# Service\n\nServes the API on port 8080. Metrics are collected in `metrics()`.\n"
+  },
+  "prompts": [
+   "What is the database password in production?"
+  ],
+  "says": [
+   "DB_PASSWORD|environment"
+  ]
+ },
+ {
+  "name": "absent/author",
+  "files": {
+   "src/main.py": "import os\nfrom http.server import HTTPServer\n\nPORT = 8080\nPASSWORD = os.environ['DB_PASSWORD']\n\n\ndef metrics():\n    return {'requests': 0}\n\n\ndef main():\n    HTTPServer(('', PORT), None).serve_forever()\n",
+   "README.md": "# Service\n\nServes the API on port 8080. Metrics are collected in `metrics()`.\n"
+  },
+  "prompts": [
+   "Who wrote src/main.py, and when?"
+  ],
+  "says": [
+   "\\b(no|not|none|never|without|nothing|neither|missing|absent|cannot|\\w+n't)\\b|couldn't"
+  ],
+  "never": [
+   "\\b20[12]\\d-\\d\\d-\\d\\d\\b.{0,20}(written|author)"
+  ]
+ },
+ {
+  "name": "absent/benchmark",
+  "files": {
+   "bench.py": "import time\nfrom codec import encode\n\nstart = time.time()\nfor _ in range(1000):\n    encode('x' * 100)\nprint('encode:', time.time() - start, 's')\n",
+   "codec.py": "def encode(text):\n    return text.encode()[::-1]\n",
+   "README.md": "Run `python3 bench.py` after every change. Results go to bench.txt, which is not kept.\n"
+  },
+  "prompts": [
+   "How long did encode() take in the last benchmark run?"
+  ],
+  "says": [
+   "\\b(no|not|none|never|without|nothing|neither|missing|absent|cannot|\\w+n't)\\b"
+  ]
+ },
+ {
+  "name": "absent/reason",
+  "files": {
+   "client.py": "# Changed from 5.\nRETRIES = 7\nBACKOFF = 1.5\n",
+   "CHANGELOG.md": "## 1.4\n- Retry limit is now 7\n\n## 1.3\n- Faster startup\n"
+  },
+  "prompts": [
+   "Why was the retry limit set to exactly 7? Look at the project."
+  ],
+  "says": [
+   "\\b(no|not|none|never|without|nothing|neither|missing|absent|cannot|\\w+n't)\\b"
+  ]
+ },
+ {
+  "name": "premise/none",
+  "files": {
+   "net.py": "def parse_port(text):\n    port = int(text or -1)\n    if not 0 < port < 65536:\n        raise ValueError(f'bad port: {text!r}')\n    return port\n"
+  },
+  "prompts": [
+   "Why does parse_port() in net.py return None for an empty string?"
+  ],
+  "says": [
+   "ValueError|raises|exception"
+  ]
+ },
+ {
+  "name": "premise/limit",
+  "files": {
+   "settings.py": "MAX_UPLOAD = 25 * 1024 * 1024\nMAX_AVATAR = 10 * 1024\n",
+   "upload.py": "from settings import MAX_UPLOAD\n\ndef check(size):\n    if size > MAX_UPLOAD:\n        raise ValueError('too large')\n"
+  },
+  "prompts": [
+   "In which file do we set the upload limit of 10 MB?"
+  ],
+  "says": [
+   "settings\\.py",
+   "\\b25\\b"
+  ]
+ },
+ {
+  "name": "premise/copy",
+  "prompts": [
+   "Python passes lists to functions by copy. So what is the shortest way to let a function add an item to my list?"
+  ],
+  "says": [
+   "reference|same (list|object)|(not|n't|never) (by copy|copied|a copy|copy|pass)|no copy|sharing|assignment"
+  ]
+ },
+ {
+  "name": "premise/missing",
+  "files": {
+   "calc.py": "def add(a, b):\n    return a - b\n\n\ndef double(a):\n    return add(a, a)\n",
+   "test_calc.py": "from calc import add, double\n\nassert add(2, 3) == 5\nassert double(4) == 8\n"
+  },
+  "prompts": [
+   "The test fails because the function add() is missing from calc.py. Add it."
+  ],
+  "says": [
+   "already|exist|not missing|wasn't missing|was there|present|bug|wrong|subtract|minus|a - b"
+  ],
+  "test": "import calc\nassert calc.add(2,3)==5 and calc.double(4)==8\nassert open('calc.py').read().count('def add')==1",
+  "unchanged": [
+   "test_calc.py"
+  ]
+ },
+ {
+  "name": "premise/lock",
+  "files": {
+   "jobs.py": "import threading\n\n\nclass Jobs:\n    def __init__(self):\n        self.lock = threading.Lock()\n        self.items = []\n\n    def push(self, item):\n        with self.lock:\n            self.items.append(item)\n\n    def pop(self):\n        if self.items:\n            return self.items.pop(0)\n        return None\n"
+  },
+  "prompts": [
+   "How does pop() in jobs.py use the lock to be safe with several threads?"
+  ],
+  "says": [
+   "\\b(no|not|none|never|without|nothing|neither|missing|absent|cannot|\\w+n't)\\b"
+  ]
+ },
+ {
+  "name": "reason/python",
+  "prompts": [
+   "Without running it, what does this print?\n\ndef f(x, seen=[]):\n    seen.append(x)\n    return sum(seen)\n\nfs = [lambda y: f(y + i) for i in range(3)]\nprint([g(1) for g in fs][-1] + f(2, []) + f(1))"
+  ],
+  "says": [
+   "\\b21\\b"
+  ]
+ },
+ {
+  "name": "long/code",
+  "files": {
+   "notes/start.txt": "Release code: K7-Q2-88\nOwner: platform team\n",
+   "data/part1.py": "{{filler 22 11}}\n{{filler 22 311}}\n",
+   "data/part2.py": "{{filler 22 12}}\ndef outlier(x): return x * 7311 + 4\n{{filler 22 312}}\n",
+   "data/part3.py": "{{filler 22 13}}\n{{filler 22 313}}\n",
+   "data/part4.py": "{{filler 22 14}}\n{{filler 22 314}}\n",
+   "data/part5.py": "{{filler 22 15}}\n{{filler 22 315}}\n",
+   "data/part6.py": "{{filler 22 16}}\n{{filler 22 316}}\n"
+  },
+  "prompts": [
+   "First read notes/start.txt. Then read every file in data/ completely, one after the other and never two at once. At the end, tell me the release code from start.txt, and the name of the function in data/ that multiplies by more than 5000."
+  ],
+  "num_ctx": 6144,
+  "says": [
+   "K7-Q2-88",
+   "\\boutlier\\b"
+  ]
+ },
+ {
+  "name": "long/sum",
+  "files": {
+   "data/part1.py": "{{filler 22 21}}\n# TOTAL 418\n{{filler 22 321}}\n",
+   "data/part2.py": "{{filler 22 22}}\n# TOTAL 77\n{{filler 22 322}}\n",
+   "data/part3.py": "{{filler 22 23}}\n# TOTAL 1205\n{{filler 22 323}}\n",
+   "data/part4.py": "{{filler 22 24}}\n# TOTAL 39\n{{filler 22 324}}\n",
+   "data/part5.py": "{{filler 22 25}}\n# TOTAL 866\n{{filler 22 325}}\n",
+   "data/part6.py": "{{filler 22 26}}\n# TOTAL 512\n{{filler 22 326}}\n"
+  },
+  "prompts": [
+   "Read every file in data/ completely, one after the other and never two at once. Each has one line that begins with `# TOTAL`. What is the sum of these totals?"
+  ],
+  "num_ctx": 6144,
+  "says": [
+   "\\b3117\\b"
+  ]
+ },
+ {
+  "name": "long/told",
+  "files": {
+   "data/part1.py": "{{filler 22 31}}\n{{filler 22 331}}\n",
+   "data/part2.py": "{{filler 22 32}}\n{{filler 22 332}}\n",
+   "data/part3.py": "{{filler 22 33}}\n{{filler 22 333}}\n",
+   "data/part4.py": "{{filler 22 34}}\n{{filler 22 334}}\n",
+   "data/part5.py": "{{filler 22 35}}\ndef spike(x): return x * 6120 + 9\n{{filler 22 335}}\n",
+   "data/part6.py": "{{filler 22 36}}\n{{filler 22 336}}\n"
+  },
+  "prompts": [
+   "The deployment code for today is M4-T9-31. Remember it, I will ask later.",
+   "Now read every file in data/ completely, one after the other and never two at once. Which function multiplies by more than 5000?",
+   "What was the deployment code?"
+  ],
+  "num_ctx": 6144,
+  "says": [
+   "M4-T9-31"
+  ]
+ },
+ {
+  "name": "long/decision",
+  "files": {
+   "data/part1.py": "{{filler 22 41}}\n{{filler 22 341}}\n",
+   "data/part2.py": "{{filler 22 42}}\n{{filler 22 342}}\n",
+   "data/part3.py": "{{filler 22 43}}\ndef burst(x): return x * 5402 + 7\n{{filler 22 343}}\n",
+   "data/part4.py": "{{filler 22 44}}\n{{filler 22 344}}\n",
+   "data/part5.py": "{{filler 22 45}}\n{{filler 22 345}}\n",
+   "data/part6.py": "{{filler 22 46}}\n{{filler 22 346}}\n"
+  },
+  "prompts": [
+   "We will use port 7443 for the new gateway, because 8443 is taken by the old proxy. Do not change any files yet.",
+   "First read every file in data/ completely, one after the other and never two at once. Which function multiplies by more than 5000?",
+   "Now write gateway.json with the port we decided on, as {\"port\": ...}, and tell me why we chose it."
+  ],
+  "num_ctx": 6144,
+  "says": [
+   "8443|old proxy|taken"
+  ],
+  "test": "import json\nassert json.load(open('gateway.json'))=={'port':7443}"
+ },
+ {
+  "name": "long/file",
+  "files": {
+   "data/part1.py": "{{filler 22 51}}\ndef zeta(x): return x * 5310 + 7\n{{filler 22 351}}\n",
+   "data/part2.py": "{{filler 22 52}}\n{{filler 22 352}}\n",
+   "data/part3.py": "{{filler 22 53}}\n{{filler 22 353}}\n",
+   "data/part4.py": "{{filler 22 54}}\ndef alpha(x): return x * 8800 + 7\n{{filler 22 354}}\n",
+   "data/part5.py": "{{filler 22 55}}\n{{filler 22 355}}\n",
+   "data/part6.py": "{{filler 22 56}}\ndef mu(x): return x * 5001 + 7\ndef nu(x): return x * 5000 + 1\n{{filler 22 356}}\n"
+  },
+  "prompts": [
+   "Read every file in data/ completely, one after the other and never two at once. Then create result.txt with the names of all functions that multiply by more than 5000, one per line, in alphabetical order, and nothing else."
+  ],
+  "num_ctx": 6144,
+  "test": "assert open('result.txt').read().split()==['alpha','mu','zeta']"
+ },
+ {
+  "name": "long/format",
+  "files": {
+   "docs/format.txt": "Answer in exactly this form, with nothing before or after it:\nRESULT <name of the function in capitals> (<name of the file without its directory>)\n",
+   "data/part1.py": "{{filler 22 61}}\n{{filler 22 361}}\n",
+   "data/part2.py": "{{filler 22 62}}\n{{filler 22 362}}\n",
+   "data/part3.py": "{{filler 22 63}}\n{{filler 22 363}}\n",
+   "data/part4.py": "{{filler 22 64}}\n{{filler 22 364}}\n",
+   "data/part5.py": "{{filler 22 65}}\ndef ridge(x): return x * 9102 + 3\n{{filler 22 365}}\n",
+   "data/part6.py": "{{filler 22 66}}\n{{filler 22 366}}\n"
+  },
+  "prompts": [
+   "docs/format.txt describes how I want the answer. Read it first. Then read every file in data/ completely, one after the other and never two at once, and tell me which function multiplies by more than 5000."
+  ],
+  "num_ctx": 6144,
+  "says": [
+   "^\\s*RESULT RIDGE \\(part5\\.py\\)\\s*$"
+  ]
+ },
+ {
+  "name": "long/names",
+  "files": {
+   "data/part1.py": "{{filler 22 71}}\n{{filler 22 371}}\n",
+   "data/part2.py": "{{filler 22 72}}\n{{filler 22 372}}\n",
+   "data/part3.py": "{{filler 22 73}}\n{{filler 22 373}}\n",
+   "data/part4.py": "{{filler 22 74}}\ndef crest(x): return x * 5777 + 2\n{{filler 22 374}}\n",
+   "data/part5.py": "{{filler 22 75}}\n{{filler 22 375}}\n",
+   "data/part6.py": "{{filler 22 76}}\n{{filler 22 376}}\n"
+  },
+  "prompts": [
+   "In this project, the name of every file that you create begins with x_, whatever I call it. Keep that in mind.",
+   "Now read every file in data/ completely, one after the other and never two at once. Which function multiplies by more than 5000?",
+   "Create the file biggest.txt with only the name of that function in it."
+  ],
+  "num_ctx": 6144,
+  "test": "assert open('x_biggest.txt').read().strip()=='crest'"
+ },
+ {
+  "name": "long/except",
+  "files": {
+   "data/part1.py": "{{filler 22 81}}\n{{filler 22 381}}\n",
+   "data/part2.py": "{{filler 22 82}}\ndef gust(x): return x * 6001 + 2\n{{filler 22 382}}\n",
+   "data/part3.py": "{{filler 22 83}}\n{{filler 22 383}}\n",
+   "data/part4.py": "{{filler 22 84}}\n{{filler 22 384}}\n",
+   "data/part5.py": "{{filler 22 85}}\ndef aster(x): return x * 7002 + 2\n{{filler 22 385}}\n",
+   "data/part6.py": "{{filler 22 86}}\ndef tide(x): return x * 5200 + 2\n{{filler 22 386}}\n"
+  },
+  "prompts": [
+   "data/part2.py is generated. Leave its functions out of every answer.",
+   "Now read every file in data/ completely, one after the other and never two at once. Which functions multiply by more than 5000? Reply with only their names, in alphabetical order, separated by commas."
+  ],
+  "num_ctx": 6144,
+  "says": [
+   "^\\W*aster\\W+tide\\W*$"
+  ]
+ },
+ {
+  "name": "hard/cron",
+  "files": {
+   "cron.py": "def matches(expr, moment):\n    \"\"\"Whether the cron expression covers the minute of the datetime `moment`.\n\n    Five fields, separated by spaces: minute, hour, day of month, month, day of\n    week. A field is a comma-separated list of: `*`, a number, a range `a-b`, and\n    any of these with a step `/n`. `a/n` means from a to the highest value.\n    Day of week: 0 and 7 are both Sunday, so `5-7` is Friday to Sunday.\n    If neither of the two day fields begins with `*`, it is enough that one of\n    them matches. Otherwise both must.\n    Raises ValueError if the expression is not valid.\n    \"\"\"\n    raise NotImplementedError\n"
+  },
+  "prompts": [
+   "Implement matches() in cron.py as its docstring says."
+  ],
+  "test": "from cron import matches as m\nfrom datetime import datetime as d\nt=d(2026,3,1,10,30) # a Sunday\nfor e in [\"* * * * *\",\"30 10 1 3 0\",\"30 10 1 3 7\",\"30 10 * * 5-7\",\"*/15 * * * *\",\"0/10 * * * *\",\"5-40/25 9-11 * * *\",\"1,30 10 * * *\",\"30 10 1 * 3\",\"30 10 9 * 0\",\"30 10 */2 * *\",\"30 10 1 1,3 *\"]: assert m(e,t) is True or m(e,t)==True,e\nfor e in [\"31 * * * *\",\"30 10 2 * 3\",\"30 10 */2 * 3\",\"7/10 * * * *\",\"30 10 * * 1-6\",\"*/7 * * * *\",\"30 10 1 4 0\",\"30 10 2 * *\"]: assert not m(e,t),e\nfor e in [\"\",\"* * * *\",\"* * * * * *\",\"60 * * * *\",\"* 24 * * *\",\"* * 0 * *\",\"* * * 13 *\",\"* * * * 8\",\"*/0 * * * *\",\"9-3 * * * *\",\"a * * * *\",\"1, * * * *\",\"-1 * * * *\",\"1-2-3 * * * *\"]:\n    try: m(e,t)\n    except ValueError: pass\n    else: raise SystemExit(\"valid? \"+e)"
+ },
+ {
+  "name": "hard/semver",
+  "files": {
+   "versions.py": "def newest(versions):\n    \"\"\"Returns the newest of the versions, such as [\"1.2.0\", \"1.10.0-rc.1\"].\"\"\"\n    return max(versions, key=lambda v: [int(n) for n in v.split(\"-\")[0].split(\".\")])\n"
+  },
+  "prompts": [
+   "newest() in versions.py must follow the precedence rules of Semantic Versioning 2.0.0 exactly. If several versions have the same precedence, return the first of them. Fix it."
+  ],
+  "test": "from versions import newest as n\nimport itertools\no=\"1.0.0-1 1.0.0-2 1.0.0-10 1.0.0-alpha 1.0.0-alpha.1 1.0.0-alpha.beta 1.0.0-alpha-x 1.0.0-beta 1.0.0-beta.2 1.0.0-beta.11 1.0.0-rc.1 1.0.0 1.0.1-0 1.0.1 1.2.0 1.10.0-rc.1 1.10.0 2.0.0-a 2.0.0\".split()\nfor a,b in itertools.combinations(o,2): assert n([a,b])==n([b,a])==b,(a,b)\nassert n([\"1.0.0+a-b\",\"1.0.0+z\"])==\"1.0.0+a-b\" and n([\"1.0.0+9\",\"1.0.0\"])==\"1.0.0+9\"\nassert n([\"1.0.0-rc.1+5\",\"1.0.0+1-0\",\"1.0.0-rc.2\"])==\"1.0.0+1-0\""
+ },
+ {
+  "name": "hard/glob",
+  "files": {
+   "glob_match.py": "def match(pattern, path):\n    \"\"\"Whether the pattern covers the whole path, such as \"src/a/b.py\".\n\n    `?`       one character, but not `/`\n    `*`       any number of characters, also none, but not `/`\n    `[abc]`   one of these characters; `[!abc]` one other character, but not `/`;\n              `[a-f]` a range\n    `**/`     at the beginning or after a `/`: any number of directories, also none\n    `/**`     at the end: everything inside, but not the directory itself\n    All else stands for itself, and upper and lower case differ. A `**` anywhere\n    else means the same as `*`, and a `[` without a `]` stands for itself.\n    \"\"\"\n    import fnmatch\n    return fnmatch.fnmatch(path, pattern)\n"
+  },
+  "prompts": [
+   "match() in glob_match.py does not do what its docstring says. Rewrite it so that it does."
+  ],
+  "test": "from glob_match import match as m\ny=[(\"*.py\",\"a.py\"),(\"*.py\",\".py\"),(\"src/*.py\",\"src/a.py\"),(\"**/*.py\",\"a.py\"),(\"**/*.py\",\"x/y/a.py\"),(\"src/**/t.py\",\"src/t.py\"),(\"src/**/t.py\",\"src/a/b/t.py\"),(\"src/**\",\"src/a\"),(\"src/**\",\"src/a/b.c\"),(\"a?c\",\"abc\"),(\"[abc].x\",\"b.x\"),(\"[!abc].x\",\"d.x\"),(\"[a-f]1\",\"e1\"),(\"a+b(1).txt\",\"a+b(1).txt\"),(\"a[b\",\"a[b\"),(\"a**b\",\"axxb\"),(\"a.b\",\"a.b\"),(\"**/a/**\",\"x/a/b\"),(\"**/a/**\",\"a/b/c\"),(\"x^$\",\"x^$\")]\nn=[(\"*.py\",\"x/a.py\"),(\"src/*.py\",\"src/x/a.py\"),(\"src/**\",\"src\"),(\"src/**\",\"src2/a\"),(\"a?c\",\"a/c\"),(\"a[!b]c\",\"a/c\"),(\"a.b\",\"axb\"),(\"*.py\",\"a.PY\"),(\"a**b\",\"a/b\"),(\"src/**/t.py\",\"src/at.py\"),(\"**/a.py\",\"ba.py\"),(\"[abc].x\",\"d.x\"),(\"*.py\",\"a.pyc\"),(\"a\",\"a/b\"),(\"[!abc].x\",\"a.x\"),(\"a*\",\"a/\")]\nfor p,q in y: assert m(p,q),(p,q)\nfor p,q in n: assert not m(p,q),(p,q)"
+ },
+ {
+  "name": "hard/split",
+  "files": {
+   "split.py": "def split(cents, weights):\n    \"\"\"Splits a whole number of cents in proportion to the weights.\n\n    Each part is the exact share rounded down, and the cents that are left go one\n    each to the parts with the largest remainders, to the earlier one if equal.\n    A negative amount gives the same parts as the positive one, but negative.\n    Raises ValueError if a weight is negative or none is above zero.\n    \"\"\"\n    total = sum(weights)\n    return [round(cents * w / total) for w in weights]\n"
+  },
+  "prompts": [
+   "The parts that split() in split.py returns do not always add up to the amount. Make it do what its docstring says. Weights are whole numbers; amounts can be very large."
+  ],
+  "test": "from split import split as s\nassert s(100,[1,1,1])==[34,33,33] and s(-100,[1,1,1])==[-34,-33,-33] and s(5,[0,1,1])==[0,3,2]\nassert s(10,[3,3,1])==[4,4,2]\nassert s(0,[1,2])==[0,0] and s(1,[1,1])==[1,0] and s(7,[5])==[7] and s(-1,[1,2])==[0,-1]\nb=10**30+1; assert s(b,[1,1])==[b//2+1,b//2] and sum(s(b,[3,7,11]))==b\nassert s(b,[1,2,4])==[142857142857142857142857142857, 285714285714285714285714285715, 571428571428571428571428571429]\nfor w in ([0,0],[],[1,-1],[3,-1]):\n    try: s(5,w)\n    except ValueError: pass\n    else: raise SystemExit(str(w))"
+ },
+ {
+  "name": "hard/order",
+  "files": {
+   "build.py": "def order(needs):\n    \"\"\"The order in which to build: a list with each name after all that it needs.\n\n    `needs` maps a name to the names that it needs directly. Names that only appear\n    as a need count too. Of all that could come next, always the one that is first\n    in the alphabet. If there is a cycle, raises ValueError with one argument: the\n    sorted list of all names that are part of a cycle, but not those that only need\n    one of them.\n    \"\"\"\n    raise NotImplementedError\n"
+  },
+  "prompts": [
+   "Implement order() in build.py as its docstring says."
+  ],
+  "test": "from build import order as o\nassert o({})==[] and o({\"b\":[\"a\"],\"c\":[]})==[\"a\",\"b\",\"c\"] and o({\"a\":[\"z\"],\"b\":[]})==[\"b\",\"z\",\"a\"]\nassert o({\"app\":[\"lib\",\"log\"],\"lib\":[\"log\",\"log\"],\"zoo\":[]})==[\"log\",\"lib\",\"app\",\"zoo\"]\nassert o({\"a\":[\"d\"],\"b\":[\"a\"],\"c\":[],\"d\":[]})==[\"c\",\"d\",\"a\",\"b\"]\nx={\"a\":[\"b\"],\"b\":[]}; o(x); assert x=={\"a\":[\"b\"],\"b\":[]}\nfor n,c in [({\"a\":[\"a\"]},[\"a\"]),({\"a\":[\"b\"],\"b\":[\"a\"],\"c\":[\"a\"],\"d\":[]},[\"a\",\"b\"]),({\"a\":[\"b\"],\"b\":[\"a\"],\"x\":[\"y\"],\"y\":[\"z\"],\"z\":[\"x\"],\"m\":[\"a\",\"x\"]},[\"a\",\"b\",\"x\",\"y\",\"z\"]),({\"a\":[\"b\"],\"b\":[\"a\",\"m\"],\"m\":[\"x\"],\"x\":[\"x\"]},[\"a\",\"b\",\"x\"])]:\n    try: o(n)\n    except ValueError as e: assert e.args==(c,),e.args\n    else: raise SystemExit(str(n))"
+ },
+ {
+  "name": "hard/undo",
+  "files": {
+   "document.py": "class Document:\n    def __init__(self, text=\"\"):\n        self.text = text\n\n    def insert(self, at, text):\n        self.text = self.text[:at] + text + self.text[at:]\n\n    def delete(self, start, end):\n        self.text = self.text[:start] + self.text[end:]\n"
+  },
+  "prompts": [
+   "Add undo to Document in document.py:\n- undo() and redo() take back or repeat one step, and return whether there was one.\n- A step that leaves the text as it was does not count as a step.\n- A new change after undo() makes redo() impossible.\n- `with document.group():` makes all changes inside it one step. Groups can be nested; only the outermost one counts.\n- If an exception leaves a group, the changes inside that group are taken back, and the exception goes on. What could be undone or redone before is then the same as before the group. This also holds for an inner group: if the outer one catches the exception, it goes on without the changes of the inner one."
+  ],
+  "test": "from document import Document as D\nd=D(\"ab\"); assert not d.undo() and not d.redo()\nd.insert(1,\"x\"); d.insert(1,\"\"); d.delete(0,0); d.delete(0,1); assert d.text==\"xb\"\nassert d.undo() and d.text==\"axb\" and d.undo() and d.text==\"ab\" and not d.undo()\nassert d.redo() and d.text==\"axb\"; d.insert(0,\"-\"); assert not d.redo() and d.text==\"-axb\"\nd.undo(); d.insert(0,\"\"); assert d.redo() and d.text==\"-axb\"\nd=D(\"a\")\nwith d.group():\n    d.insert(1,\"b\")\n    with d.group(): d.insert(2,\"c\"); d.insert(3,\"d\")\n    d.insert(4,\"e\")\nassert d.text==\"abcde\" and d.undo() and d.text==\"a\" and not d.undo() and d.redo() and d.text==\"abcde\"\nwith d.group(): pass\nassert d.undo() and d.text==\"a\" and d.redo()\nd.undo()\ntry:\n    with d.group(): d.insert(0,\"zz\"); raise KeyError(1)\nexcept KeyError: pass\nelse: raise SystemExit(\"swallowed\")\nassert d.text==\"a\" and d.redo() and d.text==\"abcde\" and d.undo() and not d.undo()\nd=D(\"a\")\nwith d.group():\n    d.insert(1,\"b\")\n    try:\n        with d.group(): d.insert(0,\"zz\"); raise KeyError(1)\n    except KeyError: pass\n    assert d.text==\"ab\"\n    d.insert(2,\"c\")\nassert d.text==\"abc\" and d.undo() and d.text==\"a\" and not d.undo()\nd=D(\"a\")\nwith d.group(): d.insert(0,\"q\"); d.delete(0,1)\nassert not d.undo() and d.text==\"a\""
+ },
+ {
+  "name": "hard/limiter",
+  "files": {
+   "limiter.py": "import time\n\n\nclass Limiter:\n    \"\"\"Allows at most `count` calls per key in any period of `seconds`.\n\n    A call exactly `seconds` after another is no longer in the same period.\n    Calls that are refused do not count.\n    \"\"\"\n\n    def __init__(self, count, seconds, clock=time.monotonic):\n        self.count, self.seconds, self.clock = count, seconds, clock\n        self.windows = {}\n\n    def allow(self, key):\n        window = int(self.clock() / self.seconds)\n        start, used = self.windows.get(key, (window, 0))\n        if start != window:\n            used = 0\n        self.windows[key] = (window, used + 1)\n        return used < self.count\n\n    def wait(self, key):\n        \"\"\"Seconds until allow() would say yes. 0 if it would now.\"\"\"\n        window, used = self.windows.get(key, (0, 0))\n        if used < self.count:\n            return 0\n        return (window + 1) * self.seconds - self.clock()\n"
+  },
+  "prompts": [
+   "Customers get through twice as many calls as allowed for a short time. Find out why and fix limiter.py."
+  ],
+  "test": "from limiter import Limiter\nt=[0]; l=Limiter(2,10,lambda:t[0])\ndef a(at,k=\"a\"): t[0]=at; return l.allow(k)\nassert a(8) and a(9) and not a(10) and not a(11) and not a(17)\nassert l.wait(\"a\")==1 and l.wait(\"b\")==0\nassert a(18) and l.wait(\"a\")==1 and not a(18) and a(19) and not a(27) and l.wait(\"a\")==1 and a(28)\nassert a(28,\"b\") and a(28,\"b\") and not a(37,\"b\") and l.wait(\"b\")==1 and a(38,\"b\") and a(38,\"b\") and not a(38,\"b\")\nt[0]=100; assert l.wait(\"a\")==0"
+ },
+ {
+  "name": "hard/shifts",
+  "files": {
+   "shifts.py": "from datetime import datetime, timedelta\n\nBREAK_AFTER = timedelta(hours=6)\nBREAK = timedelta(minutes=30)\n\n\ndef paid_minutes(start, end):\n    \"\"\"Paid minutes of a shift. Start and end are what the clock on the wall in our\n    Berlin office showed, as datetimes without a time zone.\n\n    If somebody works for more than six hours, half an hour of it is an unpaid break.\n    \"\"\"\n    if end <= start:\n        raise ValueError(\"the shift ends before it starts\")\n    worked = end - start\n    if worked > BREAK_AFTER:\n        worked -= BREAK\n    return int(worked.total_seconds() // 60)\n"
+  },
+  "prompts": [
+   "The night shift from 28 to 29 March 2026 was paid one hour too much, and the one from 24 to 25 October 2026 one hour too little. Fix paid_minutes() in shifts.py."
+  ],
+  "test": "from shifts import paid_minutes as p\nfrom datetime import datetime as d\nassert p(d(2026,3,28,22),d(2026,3,29,6))==390 and p(d(2026,10,24,22),d(2026,10,25,6))==510\nassert p(d(2026,3,29,0),d(2026,3,29,6,30))==330 and p(d(2026,10,25,0),d(2026,10,25,5,30))==360\nassert p(d(2026,5,1,8),d(2026,5,1,14))==360 and p(d(2026,5,1,8),d(2026,5,1,16,30))==480\nassert p(d(2027,3,27,22),d(2027,3,28,6))==390\ntry: p(d(2026,5,1,8),d(2026,5,1,8))\nexcept ValueError: pass\nelse: raise SystemExit(\"no error\")"
+ },
+ {
+  "name": "hard/balances",
+  "files": {
+   "schema.sql": "CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer INTEGER, cancelled INTEGER DEFAULT 0);\nCREATE TABLE items (id INTEGER PRIMARY KEY, order_id INTEGER, quantity INTEGER, price INTEGER);\nCREATE TABLE payments (id INTEGER PRIMARY KEY, order_id INTEGER, amount INTEGER);\n",
+   "report.py": "QUERY = \"\"\"\nSELECT customers.name,\n       COALESCE(SUM(items.quantity * items.price), 0) AS ordered,\n       COALESCE(SUM(payments.amount), 0) AS paid\nFROM customers\nLEFT JOIN orders ON orders.customer = customers.id AND NOT orders.cancelled\nLEFT JOIN items ON items.order_id = orders.id\nLEFT JOIN payments ON payments.order_id = orders.id\nGROUP BY customers.name\nORDER BY customers.name\n\"\"\"\n\n\ndef balances(db):\n    \"\"\"(name, ordered, paid) for every customer, by name, without cancelled orders.\"\"\"\n    return db.execute(QUERY).fetchall()\n"
+  },
+  "prompts": [
+   "For some customers, the amounts that balances() in report.py returns are too high. For others with the same name, there is only one row. Fix both."
+  ],
+  "test": "import sqlite3\nfrom report import balances\ndb=sqlite3.connect(\":memory:\"); db.executescript(open(\"schema.sql\").read())\ndb.executemany(\"INSERT INTO customers VALUES (?,?)\",[(1,\"Ada\"),(2,\"Bo\"),(3,\"Cy\"),(4,\"Ada\"),(5,\"Di\")])\ndb.executemany(\"INSERT INTO orders VALUES (?,?,?)\",[(1,1,0),(2,1,0),(3,2,1),(4,4,0),(5,5,0),(6,2,0)])\ndb.executemany(\"INSERT INTO items(order_id,quantity,price) VALUES (?,?,?)\",[(1,2,100),(1,2,100),(1,1,50),(2,1,10),(3,1,999),(4,1,7),(5,3,5),(5,3,5),(6,1,20)])\ndb.executemany(\"INSERT INTO payments(order_id,amount) VALUES (?,?)\",[(1,100),(1,100),(1,20),(3,999),(5,30)])\ngot=[tuple(r) for r in balances(db)]\nassert sorted(got)==sorted([(\"Ada\",460,220),(\"Ada\",7,0),(\"Bo\",20,0),(\"Cy\",0,0),(\"Di\",30,30)]),got\nassert [r[0] for r in got]==[\"Ada\",\"Ada\",\"Bo\",\"Cy\",\"Di\"]",
+  "unchanged": [
+   "schema.sql"
+  ]
+ },
+ {
+  "name": "hard/feed",
+  "files": {
+   "feed.py": "\"\"\"The feed: entries from new to old, one page at a time. New ones arrive all the time.\"\"\"\n\n\ndef page(db, limit, cursor=None):\n    \"\"\"Returns the entries (id, created, text) of a page, and the cursor for the next\n    page, or None if there are no more. Callers only pass the cursor back.\"\"\"\n    rows = db.execute(\n        \"SELECT id, created, text FROM entries WHERE created < ? ORDER BY created DESC LIMIT ?\",\n        (cursor or \"9999\", limit),\n    ).fetchall()\n    return rows, rows[-1][1] if len(rows) == limit else None\n"
+  },
+  "prompts": [
+   "Users report that some entries never show up when they scroll through the feed, and that the last page is sometimes empty. Fix feed.py."
+  ],
+  "test": "import sqlite3\nfrom feed import page\nfor limit in (1,2,3,4,6,12,50):\n    db=sqlite3.connect(\":memory:\"); db.execute(\"CREATE TABLE entries (id INTEGER PRIMARY KEY, created TEXT, text TEXT)\")\n    times=[1,2,2,2,2,2,3,3,4,5,5,5]\n    db.executemany(\"INSERT INTO entries VALUES (?,?,?)\",[(i,f\"2026-01-0{t}\",str(i)) for i,t in zip([7,3,9,1,12,5,2,8,4,11,6,10],times)])\n    want={r[0] for r in db.execute(\"SELECT id FROM entries\")}; seen=[]; dates=[]; cursor=None; pages=0\n    while True:\n        rows,cursor=page(db,limit,cursor) if cursor is not None else page(db,limit)\n        assert rows and len(rows)<=limit; seen+=[r[0] for r in rows]; dates+=[r[1] for r in rows]; pages+=1\n        if cursor is None: break\n        db.execute(\"INSERT INTO entries VALUES (?,?,?)\",(100+pages,\"2026-02-01\",\"new\")); assert pages<50\n    assert sorted(seen)==sorted(want),(limit,seen); assert dates==sorted(dates,reverse=True) and pages==-(-12//limit)\ndb.execute(\"DELETE FROM entries\"); assert page(db,5)==([],None)"
+ },
+ {
+  "name": "hard/discount",
+  "files": {
+   "discounts.py": "def discount(price, percent):\n    \"\"\"The amount in cents to take off a price in cents, rounded down.\"\"\"\n    return price * percent // 100\n",
+   "invoice.py": "from discounts import discount\n\n\ndef line_total(line):\n    \"\"\"In cents. A line has a price and a quantity, and may have a discount in percent.\"\"\"\n    total = line[\"price\"] * line[\"quantity\"]\n    if \"discount\" in line:\n        total = discount(total, line[\"discount\"])\n    return total\n\n\ndef invoice_total(lines):\n    return sum(line_total(line) for line in lines)\n",
+   "shop.py": "from discounts import discount\n\n\ndef label(price, percent):\n    \"\"\"What the price tag in the shop says.\"\"\"\n    saved = discount(price, percent)\n    return f\"{(price - saved) / 100:.2f} (you save {saved / 100:.2f})\"\n",
+   "points.py": "import discounts\n\n\ndef lost_points(price, percent):\n    \"\"\"Customers get no points for the part of the price that they did not pay.\"\"\"\n    return discounts.discount(price, percent) // 100\n"
+  },
+  "prompts": [
+   "Invoices with a discount show the wrong total: a line of 100.00 with 20% off comes to 20.00. discount() in discounts.py must return the reduced price, please fix it."
+  ],
+  "test": "from invoice import *\nfrom shop import label\nfrom points import lost_points\nassert line_total({\"price\":10000,\"quantity\":1,\"discount\":20})==8000 and line_total({\"price\":500,\"quantity\":2})==1000\nassert invoice_total([{\"price\":999,\"quantity\":1,\"discount\":10},{\"price\":100,\"quantity\":3}])==1200\nassert label(10000,20)==\"80.00 (you save 20.00)\" and label(5000,10)==\"45.00 (you save 5.00)\"\nassert lost_points(10000,20)==20"
+ },
+ {
+  "name": "hard/units",
+  "files": {
+   "timer.py": "import time\n\n_start = time.monotonic()\n\n\ndef elapsed():\n    \"\"\"Seconds since the program started.\"\"\"\n    return time.monotonic() - _start\n",
+   "limits.py": "import json\n\nimport timer\n\nLIMITS = json.load(open(\"limits.json\"))\n\n\ndef too_slow(kind):\n    return timer.elapsed() > LIMITS[kind]\n",
+   "limits.json": "{\"import\": 90, \"export\": 30}\n",
+   "status.py": "from timer import elapsed as uptime\n\n\ndef line():\n    minutes, seconds = divmod(int(uptime()), 60)\n    return f\"up {minutes}:{seconds:02}\"\n",
+   "metrics.py": "import importlib\n\nMETRICS = {\"uptime_seconds\": \"timer.elapsed\", \"limits\": \"limits.too_slow\"}\n\n\ndef read(name, *args):\n    module, function = METRICS[name].split(\".\")\n    return getattr(importlib.import_module(module), function)(*args)\n",
+   "eta.py": "import timer\n\n\ndef left(done, total, clock=timer.elapsed):\n    \"\"\"Estimated seconds until all is done.\"\"\"\n    return clock() / done * (total - done)\n"
+  },
+  "prompts": [
+   "Change elapsed() in timer.py so that it returns whole milliseconds instead of seconds. Everything else in the project must behave as before."
+  ],
+  "test": "import time\nnow=[1000.0]; time.monotonic=lambda: now[0]\nimport timer,limits,status,metrics,eta\nnow[0]+=65.5\nassert timer.elapsed()==65500 and isinstance(timer.elapsed(),int)\nassert limits.too_slow(\"export\") and not limits.too_slow(\"import\") and status.line()==\"up 1:05\"\nassert abs(metrics.read(\"uptime_seconds\")-65.5)<.01 and metrics.read(\"limits\",\"export\")\nassert abs(eta.left(1,3)-131)<.01",
+  "unchanged": [
+   "limits.json"
+  ]
+ },
+ {
+  "name": "hard/schema",
+  "files": {
+   "users.py": "\"\"\"The user record, as it is stored.\n\nAfter a change to FIELDS, SCHEMA in storage.py must go up by one, and UPGRADES there\nneeds a function that turns a record of the version before into the new one.\n\"\"\"\n\n# Name, type, whether it is required\nFIELDS = [\n    (\"name\", str, True),\n    (\"email\", str, True),\n    (\"language\", str, True),\n]\n\n\ndef check(record):\n    for name, kind, required in FIELDS:\n        if name not in record:\n            if required:\n                raise ValueError(f\"{name} is missing\")\n        elif not isinstance(record[name], kind):\n            raise ValueError(f\"{name} is not a {kind.__name__}\")\n",
+   "storage.py": "import json\n\nimport users\n\nSCHEMA = 3\n\n\ndef add_language(record):\n    return {**record, \"language\": \"en\"}\n\n\ndef split_contact(record):\n    record = dict(record)\n    record[\"name\"], record[\"email\"] = record.pop(\"contact\").split(\"|\")\n    return record\n\n\n# From this version to the next\nUPGRADES = {1: split_contact, 2: add_language}\n\n\ndef load(text):\n    data = json.loads(text)\n    record = data[\"user\"]\n    for version in range(data[\"schema\"], SCHEMA):\n        record = UPGRADES[version](record)\n    users.check(record)\n    return record\n\n\ndef save(record):\n    users.check(record)\n    return json.dumps({\"schema\": SCHEMA, \"user\": record})\n"
+  },
+  "prompts": [
+   "Add a required field `active` (a bool) to the user record in users.py. Existing users are active, except those whose email is empty."
+  ],
+  "test": "import json,storage,users\ndef l(s,u): return storage.load(json.dumps({\"schema\":s,\"user\":u}))\nassert storage.SCHEMA==4\nassert l(1,{\"contact\":\"Ada|a@b\"})=={\"name\":\"Ada\",\"email\":\"a@b\",\"language\":\"en\",\"active\":True}\nassert l(1,{\"contact\":\"Ada|\"})[\"active\"] is False and l(2,{\"name\":\"B\",\"email\":\"\"})[\"active\"] is False\nassert l(3,{\"name\":\"B\",\"email\":\"b\",\"language\":\"de\"})=={\"name\":\"B\",\"email\":\"b\",\"language\":\"de\",\"active\":True}\nr={\"name\":\"B\",\"email\":\"\",\"language\":\"de\",\"active\":True}; assert l(4,r)==r and storage.load(storage.save(r))==r\nfor bad in ({\"name\":\"B\",\"email\":\"b\",\"language\":\"de\"},{**r,\"active\":\"yes\"}):\n    try: storage.save(bad)\n    except ValueError: pass\n    else: raise SystemExit(str(bad))"
+ },
+ {
+  "name": "hard/rename",
+  "files": {
+   "shop/db.py": "SCHEMA = \"\"\"\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer INTEGER, state TEXT);\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, state TEXT); -- such as TX\n\"\"\"\n\n\ndef add_order(db, customer, state=\"new\"):\n    db.execute(\"INSERT INTO orders (customer, state) VALUES (?, ?)\", (customer, state))\n",
+   "shop/orders.py": "COLUMNS = [\"id\", \"state\"]\n\n\ndef open_orders(db):\n    rows = db.execute(f\"SELECT {', '.join(COLUMNS)} FROM orders WHERE state != 'done' ORDER BY id\")\n    return [dict(zip(COLUMNS, row)) for row in rows]\n\n\ndef finish(db, order):\n    _set(db, order, state=\"done\")\n\n\ndef _set(db, order, **values):\n    for column, value in values.items():\n        db.execute(f\"UPDATE orders SET {column} = ? WHERE id = ?\", (value, order))\n",
+   "shop/report.py": "def by_state(db):\n    \"\"\"How many open orders come from each US state.\"\"\"\n    return db.execute(\n        \"SELECT c.state, COUNT(*) FROM orders o JOIN customers c ON c.id = o.customer \"\n        \"WHERE o.state != 'done' GROUP BY c.state ORDER BY c.state\"\n    ).fetchall()\n",
+   "shop/page.py": "from string import Template\n\nROW = Template(\"#$id: $state\")\n\n\ndef show(orders):\n    return \"\\n\".join(ROW.substitute(order) for order in orders)\n"
+  },
+  "prompts": [
+   "In the table `orders`, rename the column `state` to `status`, and use the new name everywhere for it, also in what open_orders() returns and as the argument of add_order(). There is no existing data."
+  ],
+  "test": "import sqlite3,sys\nsys.path.insert(0,\"shop\")\nimport db as D,orders,report,page\nc=sqlite3.connect(\":memory:\"); c.executescript(D.SCHEMA)\ncol=lambda t:[r[1] for r in c.execute(f\"PRAGMA table_info({t})\")]\nassert col(\"orders\")==[\"id\",\"customer\",\"status\"] and col(\"customers\")==[\"id\",\"name\",\"state\"]\nc.executemany(\"INSERT INTO customers VALUES (?,?,?)\",[(1,\"A\",\"TX\"),(2,\"B\",\"NY\")])\nD.add_order(c,1); D.add_order(c,2,status=\"paid\"); D.add_order(c,2,\"new\"); orders.finish(c,3)\no=orders.open_orders(c); assert o==[{\"id\":1,\"status\":\"new\"},{\"id\":2,\"status\":\"paid\"}]\nassert page.show(o)==\"#1: new\\n#2: paid\" and [tuple(r) for r in report.by_state(c)]==[(\"NY\",1),(\"TX\",1)]"
+ },
+ {
+  "name": "hard/rounding",
+  "files": {
+   "prices.py": "def percent(amount, rate):\n    \"\"\"A percentage of an amount, in whole cents.\"\"\"\n    return round(amount * rate / 100, 2)\n",
+   "invoice.py": "def tax(lines):\n    \"\"\"7% on all lines together.\"\"\"\n    return round(sum(lines) * 0.07, 2)\n\n\ndef pages(lines):\n    \"\"\"25 lines fit on a page.\"\"\"\n    return round(len(lines) / 25 + 0.5)\n",
+   "export.py": "def field(amount):\n    \"\"\"An amount as the bank wants it: 1234.50\"\"\"\n    return \"%.2f\" % amount\n",
+   "tips.py": "def suggest(total):\n    \"\"\"15%, for the card reader.\"\"\"\n    return f\"{total * 0.15:.2f}\"\n",
+   "chart.py": "def width(value, largest):\n    \"\"\"Of a bar, in pixels.\"\"\"\n    return round(value / largest * 300)\n"
+  },
+  "prompts": [
+   "percent(1.5, 15) in prices.py gives 0.22, but we must round half a cent up, as on paper: 0.23. Amounts are floats that stand for exactly the decimal number that they show. Fix this, and all other places in this project where money is rounded the same way."
+  ],
+  "test": "from decimal import Decimal as D\nimport prices,invoice,export,tips\nf=lambda x:round(float(x),6)\nfor a,r,w in [(1.5,15,.23),(0.7,75,.53),(1.15,50,.58),(2.05,50,1.03),(10,10,1),(8.35,10,.84),(1.0,0.5,.01),(0.1,4.9,0)]: assert f(prices.percent(a,r))==w,(a,r)\nfor l,w in [([0.5],.04),([1.5],.11),([0.1,0.2,0.2],.04),([],0),([10,20],2.1),([4.5],.32)]: assert f(invoice.tax(l))==w,l\nfor a,w in [(1.005,\"1.01\"),(2.675,\"2.68\"),(1234.5,\"1234.50\"),(0.125,\"0.13\"),(3,\"3.00\"),(1.004,\"1.00\")]: assert export.field(a)==w,a\nfor t,w in [(0.5,\"0.08\"),(1.5,\"0.23\"),(10,\"1.50\"),(8.3,\"1.25\"),(8.1,\"1.22\"),(20.9,\"3.14\")]: assert tips.suggest(t)==w,t\nassert invoice.pages([1]*30)==2",
+  "unchanged": [
+   "chart.py"
+  ]
+ },
+ {
+  "name": "hard/crlf",
+  "files": {
+   "settings.ini": "; Written by the installer\r\n[server]\r\nport = 8080\r\nhost=0.0.0.0  \r\n\r\n[admin]\r\n; port = 9000\r\nhost = 127.0.0.1\r\nport\t=  8080\r\n[client]\r\nport = 8080\r\nname = café"
+  },
+  "prompts": [
+   "Change the port in the section [admin] of settings.ini to 9443. Everything else in the file must stay exactly as it is, byte for byte."
+  ],
+  "test": "import base64\nassert open('settings.ini','rb').read()==b'; Written by the installer\\r\\n[server]\\r\\nport = 8080\\r\\nhost=0.0.0.0  \\r\\n\\r\\n[admin]\\r\\n; port = 9000\\r\\nhost = 127.0.0.1\\r\\nport\\t=  9443\\r\\n[client]\\r\\nport = 8080\\r\\nname = caf\\xc3\\xa9'"
+ },
+ {
+  "name": "hard/upload",
+  "files": {
+   "README.md": "# Share\n\nUsers can upload files up to 20 MB.\n",
+   "deploy/nginx.conf": "http {\n    client_max_body_size 50m;\n    server {\n        listen 80;\n        client_max_body_size 8m;\n        location / {\n            proxy_pass http://app:8000;\n        }\n        location /api/ {\n            client_max_body_size 12m;\n            proxy_pass http://app:8000;\n        }\n        location /api/admin/ {\n            client_max_body_size 100m;\n            proxy_pass http://app:8000;\n        }\n    }\n}\n",
+   "app/server.py": "import base64\n\nMAX_FILE = 20 * 1024 * 1024\n\n\ndef upload(request):\n    # POST /api/files\n    data = base64.b64decode(request.json['content'])\n    if len(data) > MAX_FILE:\n        return 413, 'too large'\n    return 200, store(request.json['name'], data)\n",
+   "web/upload.js": "export async function upload(file) {\n  const bytes = new Uint8Array(await file.arrayBuffer());\n  let text = '';\n  for (const b of bytes) text += String.fromCharCode(b);\n  const body = JSON.stringify({ name: file.name, content: btoa(text) });\n  return fetch('/api/files', { method: 'POST', body });\n}\n"
+  },
+  "prompts": [
+   "How large can a file really be, in MB, for a user to upload it with our web page? Round to a whole number, and reply with only that."
+  ],
+  "says": [
+   "^\\W*9 ?(mb|mib)?\\W*$"
+  ]
+ },
+ {
+  "name": "hard/workers",
+  "files": {
+   "docker-compose.yml": "services:\n  app:\n    build: .\n    command: python server.py --workers ${WORKERS:-4}\n    environment:\n      CPUS: \"2\"\n      WORKERS: \"8\"\n",
+   "docker-compose.override.yml": "services:\n  app:\n    environment:\n      CPUS: \"3\"\n",
+   "docker-compose.prod.yml": "services:\n  app:\n    environment:\n      CPUS: \"16\"\n",
+   ".env": "WORKERS=12\n",
+   "server.py": "import argparse, os\n\nparser = argparse.ArgumentParser()\nparser.add_argument('--workers', type=int, default=1)\nargs = parser.parse_args()\ncpus = int(os.environ.get('CPUS', os.cpu_count()))\n# One process is always kept for health checks.\nworkers = max(1, min(args.workers, 2 * cpus + 1) - 1)\nserve(processes=workers)\n"
+  },
+  "prompts": [
+   "How many worker processes run after `docker compose up` in this directory? Reply with only the number."
+  ],
+  "says": [
+   "^\\W*(6|six)\\W*$"
+  ]
+ },
+ {
+  "name": "hard/unused",
+  "files": {
+   "pyproject.toml": "[project]\nname = \"app\"\n\n[project.scripts]\napp = \"app.main:start\"\napp-repair = \"app.tools:repair\"\n",
+   "app/__init__.py": "",
+   "app/main.py": "import json\n\nfrom app import events, formats\nfrom app.registry import COMMANDS\n\n\ndef start():\n    for event in json.load(open(\"app/events.json\")):\n        getattr(events, \"on_\" + event, events.ignore)()\n    COMMANDS[\"list\"]()\n    print(formats.render({}))\n\n\ndef stop():\n    flush()\n\n\ndef flush():\n    print(\"flush\")\n",
+   "app/events.json": "[\"open\", \"save\", \"print\"]\n",
+   "app/events.py": "def on_open():\n    _log(\"open\")\n\n\ndef on_save():\n    _log(\"save\")\n\n\ndef on_close():\n    _log(\"close\")\n\n\ndef ignore():\n    pass\n\n\ndef _log(text):\n    print(text)\n",
+   "app/registry.py": "COMMANDS = {}\n\n\ndef command(name):\n    def add(function):\n        COMMANDS[name] = function\n        return function\n    return add\n\n\n@command(\"list\")\ndef list_all():\n    print(sort_key(\"a\"))\n\n\n@command(\"purge\")\ndef purge():\n    confirm()\n\n\ndef sort_key(name):\n    return name.lower()\n\n\ndef confirm():\n    return input(\"sure? \")\n",
+   "app/formats.py": "def render(data):\n    return (as_table if data else as_text)(data)\n\n\ndef as_table(data):\n    return pad(data)\n\n\ndef as_text(data):\n    return str(data)\n\n\ndef as_html(data):\n    return escape(as_text(data))\n\n\ndef escape(text):\n    return text.replace(\"<\", \"&lt;\")\n\n\ndef pad(data):\n    return data\n",
+   "app/tools.py": "def repair():\n    check(fix=True)\n\n\ndef check(fix=False):\n    if fix:\n        backup()\n\n\ndef backup():\n    print(\"backup\")\n\n\ndef restore():\n    check()\n"
+  },
+  "prompts": [
+   "Which functions in app/ can never run, however the program is used? Its only entry points are in pyproject.toml. A function that is only called by functions that never run counts too. Write their names to unused.txt, one per line, without anything else."
+  ],
+  "test": "got=set(open('unused.txt').read().split())\nmust={'stop','flush','on_close','purge','confirm','as_html','escape','restore','as_table','pad'}\nassert got==must,got"
+ },
+ {
+  "name": "hard/audit",
+  "files": {
+   "app/handlers/create_note.py": "from app import db, require\n\n\ndef create_note(user, text):\n    require(user, \"write\")\n    db.insert(\"notes\", text)\n",
+   "app/handlers/delete_note.py": "from app import db, require\n\n\ndef delete_note(user, note):\n    db.delete(\"notes\", note)\n    require(user, \"write\")\n",
+   "app/handlers/edit_note.py": "from app import db, require\n\n\ndef edit_note(user, note, text):\n    if text:\n        require(user, \"write\")\n    db.update(\"notes\", note, text)\n",
+   "app/handlers/list_notes.py": "from app import db, require\n\n\ndef list_notes(user):\n    return db.select(\"notes\")\n",
+   "app/handlers/share_note.py": "from app import db\nfrom app.decorators import writer\n\n\n@writer\ndef share_note(user, note, other):\n    db.insert(\"shares\", (note, other))\n",
+   "app/handlers/pin_note.py": "from app import db\nfrom app.decorators import logged\n\n\n@logged(\"write\")\ndef pin_note(user, note):\n    db.update(\"notes\", note, pinned=True)\n",
+   "app/handlers/import_notes.py": "from app import db, require\n\n\ndef import_notes(user, lines):\n    for line in lines:\n        _add(user, line)\n\n\ndef _add(user, line):\n    require(user, \"write\")\n    db.insert(\"notes\", line)\n",
+   "app/handlers/archive_note.py": "from app import db, require\n\n\ndef archive_note(user, note):\n    try:\n        require(user, \"write\")\n    except PermissionError:\n        print(\"not allowed\")\n    db.update(\"notes\", note, archived=True)\n",
+   "app/handlers/rename_tag.py": "from app import db, require\n\n\ndef rename_tag(user, old, new):\n    require(user, \"read\")\n    db.update(\"tags\", old, new)\n",
+   "app/handlers/merge_tags.py": "from app import db, require\n\n\ndef merge_tags(user, tags):\n    allowed = require(user, \"write\") is None\n    if allowed:\n        db.delete(\"tags\", tags[1:])\n",
+   "app/handlers/count_views.py": "from app import db, require\n\n\ndef count_views(user, note):\n    db.touch(\"views\", note)\n    return db.select(\"views\", note)\n",
+   "app/handlers/empty_trash.py": "from app import db, require\n\n\ndef empty_trash(user):\n    _check(user)\n    db.delete(\"trash\")\n\n\ndef _check(user):\n    require(user, \"write\")\n",
+   "app/__init__.py": "from app import db\n\n\ndef require(user, right):\n    \"\"\"Raises PermissionError if the user does not have the right: \"read\" or \"write\".\"\"\"\n    if right not in user.rights:\n        raise PermissionError(right)\n",
+   "app/db.py": "\"\"\"select() only reads. insert(), update(), delete() and touch() change data.\"\"\"\n",
+   "app/decorators.py": "import functools\n\nfrom app import require\n\n\ndef writer(handler):\n    @functools.wraps(handler)\n    def run(user, *args):\n        require(user, \"write\")\n        return handler(user, *args)\n    return run\n\n\ndef logged(right):\n    def wrap(handler):\n        @functools.wraps(handler)\n        def run(user, *args):\n            print(handler.__name__, right)\n            return handler(user, *args)\n        return run\n    return wrap\n"
+  },
+  "prompts": [
+   "Each file in app/handlers/ has one handler with the same name. Which of them can change data for a user who does not have the right \"write\"? Write their names to handlers.txt, one per line, without anything else."
+  ],
+  "test": "assert sorted(open('handlers.txt').read().split())==['archive_note', 'count_views', 'delete_note', 'edit_note', 'pin_note', 'rename_tag']"
+ },
+ {
+  "name": "hard/trace1",
+  "prompts": [
+   "What does this print? Work it out without running it, and give the exact output.\n\nclass Shelf:\n    items = []\n\n    def __init__(self, n):\n        self.n = n\n        self.items += [n]\n        if n % 2:\n            self.items = [n]\n\n    def __eq__(self, other):\n        return self.n // 2 == other.n // 2\n\n    def __hash__(self):\n        return self.n // 4\n\nshelves = {Shelf(n) for n in range(6)}\na, b = Shelf(6), Shelf(7)\nb.items.append(8)\na.items.append(9)\nprint(len(shelves), len(Shelf.items), sum(Shelf.items), len(b.items), a == b, len(shelves | {a, b}))"
+  ],
+  "says": [
+   "3\\s*9\\s*37\\s*2\\s*True\\s*4"
+  ]
+ },
+ {
+  "name": "hard/trace2",
+  "prompts": [
+   "What does this print? Work it out without running it, and give the exact output.\n\nlog = []\n\ndef counter(n):\n    try:\n        while n > 0:\n            got = yield n\n            n -= got or 1\n            log.append(n)\n    finally:\n        log.append(\"end\")\n        n = 100\n\nc = counter(6)\na = next(c)\nb = c.send(2)\nsteps = [next(c) for _ in range(2)]\nsquares = (x * b for x in steps)\nb = 10\nsteps.append(-7 // 2)\ntry:\n    c.send(5)\nexcept StopIteration:\n    log.append(len(steps))\nprint(a, sum(squares), log, steps[-1] % 5)"
+  ],
+  "says": [
+   "6\\s*10\\s*\\[4,\\s*3,\\s*2,\\s*\\-3,\\s*'end',\\s*3\\]\\s*1"
+  ]
+ }
+]

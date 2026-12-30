@@ -1,0 +1,59 @@
+[package]
+name = "llm"
+version = "0.1.0"
+edition = "2024"
+description = "A lightweight tool-calling harness for local models served by Ollama"
+
+# Without this, `cargo bench -- <options>` would pass criterion's options to the
+# built-in benchmark runner too, which rejects them.
+[lib]
+bench = false
+
+[[bin]]
+name = "llm"
+path = "src/main.rs"
+bench = false
+
+[[bench]]
+name = "speed"
+harness = false
+
+[[bench]]
+name = "context"
+harness = false
+
+[[bench]]
+name = "confidence"
+path = "benches/confidence/main.rs"
+harness = false
+
+[[bench]]
+name = "answers"
+path = "benches/answers/main.rs"
+harness = false
+
+[dependencies]
+anyhow = "1"
+base64 = "0.23.1"
+clap = { version = "4", features = ["derive", "env"] }
+ctrlc = "3"
+htmd = "0.8"
+ignore = "0.4"
+libc = "0.2"
+regex = "1"
+rustyline = { version = "19", default-features = false }
+serde = { version = "1", features = ["derive"] }
+# Keep arguments in the order the model wrote them, so `path` is shown first.
+serde_json = { version = "1", features = ["preserve_order"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+ureq = { version = "3", default-features = false, features = ["platform-verifier", "rustls-no-provider"] }
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+
+[dev-dependencies]
+# Pinned, so that results stay comparable.
+criterion = { version = "=0.8.2", default-features = false, features = ["cargo_bench_support", "rayon"] }
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+strip = true

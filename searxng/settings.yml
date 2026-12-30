@@ -1,0 +1,9 @@
+# SearXNG settings. Everything not listed here keeps its default:
+# https://docs.searxng.org/admin/settings/
+use_default_settings: true
+
+search:
+  formats:
+    - html
+    - json
+  autocomplete: ""

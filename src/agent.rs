@@ -487,6 +487,11 @@ impl Agent {
             return output;
         };
         let subject = subject(&self.ctx, tool, args);
+        // With `--bypass-permissions`, a dangerous-looking shell command is
+        // still run past the user. Safe commands run on their own.
+        let bypassed = self.approve_all
+            && matches!(tool.subject, Subject::Command(_))
+            && subject.as_deref().is_some_and(crate::danger::dangerous);
         let subject = subject.as_deref();
         if let Some(rule) = self.rules.denies(&tool.name, subject) {
             let output = format!(
@@ -505,10 +510,13 @@ impl Agent {
         }
         let protected = is_protected(&self.ctx, tool, subject);
         let allowed = !protected && self.rules.allows(&tool.name, subject);
-        let ask = tool.needs_approval && !self.approve_all && !allowed;
+        let ask = tool.needs_approval && (!self.approve_all || bypassed) && !allowed;
         // Only its server knows what an MCP tool does.
-        let confident =
-            ask && !protected && !name.contains("__") && self.is_confident(call, task, ui);
+        let confident = ask
+            && !protected
+            && !bypassed
+            && !name.contains("__")
+            && self.is_confident(call, task, ui);
         if self.interrupted() {
             return "[not run: interrupted by the user]".into();
         }

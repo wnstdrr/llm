@@ -93,7 +93,7 @@ struct Args {
     #[arg(long, value_name = "RULE")]
     allow: Vec<String>,
 
-    /// Never allow, even with --bypass-permissions; can be repeated
+    /// Never allow, even when a command is safe; can be repeated
     #[arg(long, value_name = "RULE")]
     deny: Vec<String>,
 
@@ -101,7 +101,8 @@ struct Args {
     #[arg(long, value_name = "N", env = "LLM_CONFIDENCE", default_value = "off", value_parser = parse_confidence)]
     confidence: Confidence,
 
-    /// Run every tool call, including shell commands, without asking
+    /// Run every safe tool call without asking. Dangerous shell commands
+    /// (e.g. `rm -rf /`) still ask.
     #[arg(long)]
     bypass_permissions: bool,
 }
@@ -429,7 +430,9 @@ fn chat(agent: &mut Agent, ui: &mut Terminal) -> Result<()> {
                 }
                 "/rules" => {
                     if agent.approve_all {
-                        eprintln!("allow everything (--bypass-permissions)");
+                        eprintln!(
+                            "auto-runs safe commands, still asks on dangerous ones (--bypass-permissions)"
+                        );
                     }
                     for rule in &agent.rules.allow {
                         eprintln!("allow {}", clean(&rule.to_string()));

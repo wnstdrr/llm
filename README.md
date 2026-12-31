@@ -107,7 +107,7 @@ and `man llm` describes them in more detail.
 | `--terse`              | Turn [token saving](#saving-tokens) `on` (the default) or `off`.                                                     |
 | `--allow`, `--deny`    | Add a [permission rule](#permission-rules) for this run.                                                             |
 | `--confidence`         | Skip the approval prompt when the model is [confident enough](#confidence).                                          |
-| `--bypass-permissions` | Never ask for approval. Only a `deny` rule can still stop a tool call.                                               |
+| `--bypass-permissions` | Auto-runs safe commands, still asks on dangerous ones such as `rm -rf /`. A `deny` rule can still stop any tool call. |
 
 You can also set some of them as environment variables: `LLM_MODEL`, `LLM_TERSE`,
 `LLM_CONFIDENCE`, `OLLAMA_KEEP_ALIVE`, `OLLAMA_HOST` for the address of the Ollama
@@ -174,8 +174,10 @@ does see the whole repository, even if you start `llm` in a subdirectory.
 > [!WARNING]
 > Shell commands run with your full permissions and are not limited to the working
 > directory. The approval prompt is the only safeguard, so read the command before
-> you say yes. Use `--bypass-permissions` only where any command would be
-> acceptable, such as in a container.
+> you say yes. `--bypass-permissions` auto-runs safe commands and still asks on
+> dangerous ones such as `rm -rf /`, but the dangerous-command check is a
+> heuristic, not a sandbox. Use it where a wrong guess would be acceptable, such
+> as in a container.
 
 The web tools ask first because the search terms or address leave your machine.
 Web pages can also contain text written to mislead a model, which is another
@@ -233,7 +235,7 @@ allow web_search
 allow web_fetch https://docs.rs/*
 allow github__get_*
 
-# Never run, even with --bypass-permissions
+# Never run, even when a command is safe enough to auto-run
 deny shell git push
 deny write_file
 ```

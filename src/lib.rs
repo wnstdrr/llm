@@ -2,6 +2,7 @@
 
 pub mod agent;
 pub mod config;
+pub mod danger;
 pub mod io;
 pub mod mcp;
 pub mod model;

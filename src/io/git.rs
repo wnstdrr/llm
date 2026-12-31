@@ -7,7 +7,7 @@ use std::time::Duration;
 use anyhow::{Result, bail};
 use serde_json::{Value, json};
 
-use crate::tools::{Context, Finished, Tool, int_arg, opt_str_arg, run_command, str_arg};
+use crate::tools::{Context, Finished, Subject, Tool, int_arg, opt_str_arg, run_command, str_arg};
 
 const ACTIONS: [&str; 14] = [
     "status",
@@ -65,6 +65,7 @@ pub fn tool() -> Tool {
             },
             "required": ["action"]
         }),
+        subject: Subject::None,
         needs_approval: false,
         check: None,
         run: Box::new(run),

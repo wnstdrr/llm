@@ -1,5 +1,7 @@
-//! To add a tool, write a `fn(&Context, &Value) -> Result<String>` and list it in
-//! [`all`]. Errors go back to the model, so word them as advice.
+//! To add a tool, write a `fn(&Context, &Value) -> Result<String>` and describe it
+//! in the `tools()` function of the module it belongs to: [`fs`] for files,
+//! [`shell`] for commands, [`web`] for the internet. Errors go back to the model,
+//! so word them as advice.
 
 mod fs;
 mod shell;
@@ -60,11 +62,27 @@ pub struct Web {
 
 type Run = Box<dyn Fn(&Context, &Value) -> Result<String>>;
 
+/// What a rule's pattern is compared with. Paths are relative to the workspace,
+/// after following symlinks.
+#[derive(Clone, Copy)]
+pub enum Subject {
+    /// A command line: the tool runs it.
+    Command(&'static str),
+    /// A file path the tool changes.
+    Path(&'static str),
+    /// An address.
+    Url(&'static str),
+    /// Nothing a rule can name.
+    None,
+}
+
 pub struct Tool {
     pub name: String,
     pub description: String,
     /// JSON Schema.
     pub parameters: Value,
+    /// What the user is asked about before this runs.
+    pub subject: Subject,
     pub needs_approval: bool,
     /// Finds mistakes before the user is asked.
     pub check: Option<fn(&Context, &Value) -> Result<()>>,
@@ -85,156 +103,35 @@ impl Tool {
 }
 
 pub fn all() -> Vec<Tool> {
-    vec![
-        Tool {
-            name: "read_file".into(),
-            description: "Read a text file. Long files are returned in parts; use offset to continue.".into(),
-            parameters: json!({
-                "type": "object",
-                "properties": {
-                    "path": { "type": "string", "description": "File path, relative to the workspace" },
-                    "offset": { "type": "integer", "description": "First line to read, starting at 1" },
-                    "limit": { "type": "integer", "description": "Maximum number of lines" }
-                },
-                "required": ["path"]
-            }),
-            needs_approval: false,
-            check: None,
-            run: Box::new(fs::read_file),
-        },
-        Tool {
-            name: "list_files".into(),
-            description: "List files under a directory, recursively. Skips files ignored by git.".into(),
-            parameters: json!({
-                "type": "object",
-                "properties": {
-                    "path": { "type": "string", "description": "Directory, defaults to the workspace" },
-                    "depth": { "type": "integer", "description": "Levels to descend, defaults to 3" }
-                }
-            }),
-            needs_approval: false,
-            check: None,
-            run: Box::new(fs::list_files),
-        },
-        Tool {
-            name: "search".into(),
-            description: "Search file contents with a regular expression. Returns path:line: text for each match.".into(),
-            parameters: json!({
-                "type": "object",
-                "properties": {
-                    "pattern": { "type": "string", "description": "Regular expression" },
-                    "path": { "type": "string", "description": "File or directory, defaults to the workspace" }
-                },
-                "required": ["pattern"]
-            }),
-            needs_approval: false,
-            check: None,
-            run: Box::new(fs::search_files),
-        },
-        git::tool(),
-        Tool {
-            name: "write_file".into(),
-            description: "Create a file, or replace all of a file you have read. To change part of a file, use edit_file.".into(),
-            parameters: json!({
-                "type": "object",
-                "properties": {
-                    "path": { "type": "string", "description": "File path, relative to the workspace" },
-                    "content": { "type": "string", "description": "The complete new contents" }
-                },
-                "required": ["path", "content"]
-            }),
-            needs_approval: true,
-            check: Some(|ctx, args| fs::check_write(ctx, args).map(drop)),
-            run: Box::new(fs::write_file),
-        },
-        Tool {
-            name: "edit_file".into(),
-            description: "Replace one piece of text in a file. Read the file first.".into(),
-            parameters: json!({
-                "type": "object",
-                "properties": {
-                    "path": { "type": "string", "description": "File path, relative to the workspace" },
-                    "old_text": { "type": "string", "description": "Exact text to replace; must occur exactly once" },
-                    "new_text": { "type": "string", "description": "Replacement text" }
-                },
-                "required": ["path", "old_text", "new_text"]
-            }),
-            needs_approval: true,
-            check: Some(|ctx, args| fs::check_edit(ctx, args).map(drop)),
-            run: Box::new(fs::edit_file),
-        },
-        Tool {
-            name: "shell".into(),
-            description: "Run a shell command in the workspace and return its output. \
-                          Background processes are stopped when the command returns.".into(),
-            parameters: json!({
-                "type": "object",
-                "properties": {
-                    "command": { "type": "string", "description": "Command for sh -c" },
-                    "timeout_secs": { "type": "integer", "description": "Defaults to 120, at most 600" }
-                },
-                "required": ["command"]
-            }),
-            needs_approval: true,
-            check: None,
-            run: Box::new(shell::shell),
-        },
-        Tool {
-            name: "web_search".into(),
-            description: "Search the web for current or unfamiliar information. \
-                          Returns the title, URL and a short extract of each result; \
-                          web_fetch reads a whole page.".into(),
-            parameters: json!({
-                "type": "object",
-                "properties": {
-                    "query": { "type": "string", "description": "What to search for" },
-                    "max_results": { "type": "integer", "description": "1 to 10, defaults to 5" }
-                },
-                "required": ["query"]
-            }),
-            // The query leaves this machine and could contain file contents.
-            needs_approval: true,
-            check: None,
-            run: Box::new(web::search_web),
-        },
-        Tool {
-            name: "web_fetch".into(),
-            description: "Read a web page as text. The site's guide for language models (llms.txt), \
-                          if any, comes first; prefer the pages it links to.".into(),
-            parameters: json!({
-                "type": "object",
-                "properties": {
-                    "url": { "type": "string", "description": "Full URL" }
-                },
-                "required": ["url"]
-            }),
-            // An address can carry data out as well.
-            needs_approval: true,
-            check: Some(|_, args| fetch::normalize(str_arg(args, "url")?).map(drop)),
-            run: Box::new(web::fetch_page),
-        },
-    ]
+    fs::tools()
+        .into_iter()
+        .chain(std::iter::once(git::tool()))
+        .chain(shell::tools())
+        .chain(web::tools())
+        .collect()
 }
 
-/// What a rule's pattern is compared with. Paths are relative to the workspace,
-/// after following symlinks.
-pub fn subject(ctx: &Context, tool: &str, args: &Value) -> Option<String> {
-    match tool {
-        "shell" => Some(opt_str_arg(args, "command")?.trim().into()),
-        "write_file" | "edit_file" => {
-            let path = fs::resolve(ctx, opt_str_arg(args, "path")?).ok()?;
-            Some(relative(ctx, &path))
-        }
-        "web_fetch" => fetch::normalize(opt_str_arg(args, "url")?).ok(),
-        _ => None,
+/// What a rule's pattern is compared with.
+pub fn subject(ctx: &Context, tool: &Tool, args: &Value) -> Option<String> {
+    match tool.subject {
+        Subject::Command(arg) => Some(opt_str_arg(args, arg)?.trim().into()),
+        Subject::Path(arg) => Some(relative(
+            ctx,
+            &fs::resolve(ctx, opt_str_arg(args, arg)?).ok()?,
+        )),
+        Subject::Url(arg) => fetch::normalize(opt_str_arg(args, arg)?).ok(),
+        Subject::None => None,
     }
 }
 
 /// Files that can lead to commands being run or approved: Git's hooks and
 /// configuration, and those of this program. No rule can allow these.
-pub fn is_protected(ctx: &Context, tool: &str, subject: Option<&str>) -> bool {
-    let is_edit = matches!(tool, "write_file" | "edit_file");
-    let Some(path) = subject.filter(|_| is_edit).map(Path::new) else {
+pub fn is_protected(ctx: &Context, tool: &Tool, subject: Option<&str>) -> bool {
+    // Only tools that write a path can reach these.
+    let Some(path) = subject
+        .filter(|_| matches!(tool.subject, Subject::Path(_)))
+        .map(Path::new)
+    else {
         return false;
     };
     let config = config::dir().map(|dir| dir.canonicalize().unwrap_or(dir));

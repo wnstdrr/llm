@@ -24,7 +24,7 @@ use serde_json::{Map, Value, json};
 use crate::model::schema::{self, HeaderArg};
 use crate::model::terse::{Terse, compact_json};
 use crate::net::http;
-use crate::tools::{Context, Tool, clip};
+use crate::tools::{Context, Subject, Tool, clip};
 
 const CURRENT: &str = "2026-07-28";
 /// Newest first.
@@ -149,6 +149,7 @@ fn offer(
             parameters: schema::simplify(input),
             // The arguments leave the machine, and only the server claims to
             // know what the tool does.
+            subject: Subject::None,
             needs_approval: true,
             check: None,
             run: Box::new(move |ctx, args| {

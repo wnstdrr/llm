@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::model::terse::Terse;
 
-use super::{Context, int_arg, or_placeholder, str_arg};
+use super::{Context, Subject, Tool, int_arg, json, or_placeholder, str_arg};
 
 /// Per command, to read later as `output:N`.
 const MAX_OUTPUT_KEPT: usize = 1024 * 1024;
@@ -158,4 +158,33 @@ impl Output {
             String::from_utf8_lossy(tail)
         )
     }
+}
+
+/// The shell tool.
+pub(super) fn tools() -> Vec<Tool> {
+    vec![Tool {
+        name: "shell".into(),
+        description: "Run a shell command in the workspace and return its output. \
+            Background processes are stopped when the command returns.\
+        "
+        .into(),
+        parameters: json!({
+            "type": "object",
+            "properties": {
+                "command": {
+                    "type": "string",
+                    "description": "Command for sh -c"
+                },
+                "timeout_secs": {
+                    "type": "integer",
+                    "description": "Defaults to 120, at most 600"
+                }
+            },
+            "required": ["command"]
+        }),
+        subject: Subject::Command("command"),
+        needs_approval: true,
+        check: None,
+        run: Box::new(shell),
+    }]
 }

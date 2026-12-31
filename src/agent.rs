@@ -17,7 +17,7 @@ use crate::model::ollama::{ChatRequest, Client, FunctionCall, Message, Reply, To
 use crate::model::rules::{Rule, Rules};
 use crate::model::session::{self, Saved, State};
 use crate::model::terse::Terse;
-use crate::tools::{Context, Tool, clip, is_protected, relative, subject};
+use crate::tools::{Context, Subject, Tool, clip, is_protected, relative, subject};
 
 const ELIDED: &str = "[old output removed to save context; call the tool again if you need it]";
 
@@ -486,7 +486,7 @@ impl Agent {
             ui.tool_result(&output);
             return output;
         };
-        let subject = subject(&self.ctx, &tool.name, args);
+        let subject = subject(&self.ctx, tool, args);
         let subject = subject.as_deref();
         if let Some(rule) = self.rules.denies(&tool.name, subject) {
             let output = format!(
@@ -503,7 +503,7 @@ impl Agent {
             ui.tool_result(&output);
             return output;
         }
-        let protected = is_protected(&self.ctx, &tool.name, subject);
+        let protected = is_protected(&self.ctx, tool, subject);
         let allowed = !protected && self.rules.allows(&tool.name, subject);
         let ask = tool.needs_approval && !self.approve_all && !allowed;
         // Only its server knows what an MCP tool does.
@@ -524,7 +524,7 @@ impl Agent {
         }
         let output = match (tool.run)(&self.ctx, args) {
             Ok(output) => match subject {
-                Some(file) if matches!(name.as_str(), "write_file" | "edit_file") => {
+                Some(file) if matches!(tool.subject, Subject::Path(_)) => {
                     output + &self.after_edit(file, ui)
                 }
                 _ => output,
@@ -727,7 +727,12 @@ impl Agent {
         // Without a record, the model would start over.
         for call in dropped.iter().flat_map(|m| &m.tool_calls) {
             let FunctionCall { name, arguments } = &call.function;
-            let what = subject(&self.ctx, name, arguments).unwrap_or(arguments.to_string());
+            let what = self
+                .tools
+                .iter()
+                .find(|t| &t.name == name)
+                .and_then(|tool| subject(&self.ctx, tool, arguments))
+                .unwrap_or_else(|| arguments.to_string());
             task.calls
                 .push(format!("- {name} {}", clip(&what.replace('\n', " "), 100)));
         }

@@ -6,7 +6,10 @@ use anyhow::{Context as _, Result, anyhow, bail};
 use regex::Regex;
 use serde_json::Value;
 
-use super::{Context, clip, int_arg, opt_str_arg, or_placeholder, relative, str_arg, walk};
+use super::{
+    Context, Subject, Tool, clip, int_arg, json, opt_str_arg, or_placeholder, relative, str_arg,
+    walk,
+};
 
 const MAX_FILE_BYTES: u64 = 10 * 1024 * 1024;
 
@@ -211,4 +214,140 @@ pub(super) fn read_text(path: &Path) -> Result<String> {
         bail!("file is too large ({} bytes)", meta.len());
     }
     String::from_utf8(fs::read(path)?).map_err(|_| anyhow!("not a UTF-8 text file"))
+}
+
+/// The file tools, in the order they are offered to the model.
+pub(super) fn tools() -> Vec<Tool> {
+    vec![
+        Tool {
+            name: "read_file".into(),
+            description:
+                "Read a text file. Long files are returned in parts; use offset to continue.\
+                "
+                .into(),
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "File path, relative to the workspace"
+                    },
+                    "offset": {
+                        "type": "integer",
+                        "description": "First line to read, starting at 1"
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "description": "Maximum number of lines"
+                    }
+                },
+                "required": ["path"]
+            }),
+            subject: Subject::None,
+            needs_approval: false,
+            check: None,
+            run: Box::new(read_file),
+        },
+        Tool {
+            name: "list_files".into(),
+            description: "List files under a directory, recursively. Skips files ignored by git.\
+            "
+            .into(),
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "Directory, defaults to the workspace"
+                    },
+                    "depth": {
+                        "type": "integer",
+                        "description": "Levels to descend, defaults to 3"
+                    }
+                }
+            }),
+            subject: Subject::None,
+            needs_approval: false,
+            check: None,
+            run: Box::new(list_files),
+        },
+        Tool {
+            name: "search".into(),
+            description: "Search file contents with a regular expression. \
+                Returns path:line: text for each match.\
+            "
+            .into(),
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "pattern": {
+                        "type": "string",
+                        "description": "Regular expression"
+                    },
+                    "path": {
+                        "type": "string",
+                        "description": "File or directory, defaults to the workspace"
+                    }
+                },
+                "required": ["pattern"]
+            }),
+            subject: Subject::None,
+            needs_approval: false,
+            check: None,
+            run: Box::new(search_files),
+        },
+        Tool {
+            name: "write_file".into(),
+            description: "Create a file, or replace all of a file you have read. \
+                To change part of a file, use edit_file.\
+            "
+            .into(),
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "File path, relative to the workspace"
+                    },
+                    "content": {
+                        "type": "string",
+                        "description": "The complete new contents"
+                    }
+                },
+                "required": ["path", "content"]
+            }),
+            subject: Subject::Path("path"),
+            needs_approval: true,
+            check: Some(|ctx, args| check_write(ctx, args).map(drop)),
+            run: Box::new(write_file),
+        },
+        Tool {
+            name: "edit_file".into(),
+            description: "Replace one piece of text in a file. Read the file first.\
+            "
+            .into(),
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "File path, relative to the workspace"
+                    },
+                    "old_text": {
+                        "type": "string",
+                        "description": "Exact text to replace; must occur exactly once"
+                    },
+                    "new_text": {
+                        "type": "string",
+                        "description": "Replacement text"
+                    }
+                },
+                "required": ["path", "old_text", "new_text"]
+            }),
+            subject: Subject::Path("path"),
+            needs_approval: true,
+            check: Some(|ctx, args| check_edit(ctx, args).map(drop)),
+            run: Box::new(edit_file),
+        },
+    ]
 }

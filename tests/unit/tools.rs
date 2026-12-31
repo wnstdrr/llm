@@ -1,4 +1,8 @@
+use super::fs::{edit_file, list_files, read_file, resolve, search_files, write_file};
+use super::shell::shell;
 use super::*;
+use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
 use tempfile::TempDir;
 
 fn setup() -> (TempDir, Context) {
@@ -67,7 +71,7 @@ fn write_read_and_edit() {
 fn long_files_can_be_read_in_parts() {
     let (dir, ctx) = setup();
     let text: String = (1..=500).map(|i| format!("line {i}\n")).collect();
-    fs::write(dir.path().join("f"), &text).unwrap();
+    std::fs::write(dir.path().join("f"), &text).unwrap();
     let (mut joined, mut offset) = (String::new(), 1);
     loop {
         // Offsets as strings, as small models send them.
@@ -91,9 +95,9 @@ fn long_files_can_be_read_in_parts() {
 #[test]
 fn listing_and_search_respect_gitignore() {
     let (dir, ctx) = setup();
-    fs::write(dir.path().join(".gitignore"), "skip\n").unwrap();
-    fs::write(dir.path().join("skip"), "needle").unwrap();
-    fs::write(dir.path().join("keep"), "hay\na needle\n").unwrap();
+    std::fs::write(dir.path().join(".gitignore"), "skip\n").unwrap();
+    std::fs::write(dir.path().join("skip"), "needle").unwrap();
+    std::fs::write(dir.path().join("keep"), "hay\na needle\n").unwrap();
     assert_eq!(list_files(&ctx, &json!({})).unwrap(), ".gitignore\nkeep\n");
     assert_eq!(
         search_files(&ctx, &json!({"pattern": "need.e"})).unwrap(),
@@ -138,14 +142,14 @@ fn existing_files_must_be_read_before_overwriting() {
     let write = |path: &str| write_file(&ctx, &json!({"path": path, "content": "new"}));
     let read = |args| read_file(&ctx, &args).unwrap();
     let error = |path| write(path).unwrap_err().to_string();
-    fs::write(dir.path().join("f"), "one\ntwo\n").unwrap();
+    std::fs::write(dir.path().join("f"), "one\ntwo\n").unwrap();
     assert!(error("f").contains("have not read all"));
     // Seeing part of it is not enough.
     read(json!({"path": "f", "limit": 1}));
     read(json!({"path": "f", "offset": 2}));
     assert!(error("f").contains("have not read all"));
     read(json!({"path": "f"}));
-    fs::write(dir.path().join("f"), "changed\n").unwrap();
+    std::fs::write(dir.path().join("f"), "changed\n").unwrap();
     assert!(error("f").contains("changed since"));
     read(json!({"path": "f"}));
     // An edit keeps a file known, and so does writing it.
@@ -158,10 +162,10 @@ fn existing_files_must_be_read_before_overwriting() {
     write("f").unwrap();
     // New and empty files have nothing to lose.
     write("new").unwrap();
-    fs::write(dir.path().join("empty"), "").unwrap();
+    std::fs::write(dir.path().join("empty"), "").unwrap();
     write("empty").unwrap();
     // Editing a file it never read does not count as knowing it.
-    fs::write(dir.path().join("g"), "a\nb\n").unwrap();
+    std::fs::write(dir.path().join("g"), "a\nb\n").unwrap();
     edit_file(
         &ctx,
         &json!({"path": "g", "old_text": "a", "new_text": "c"}),
@@ -169,7 +173,7 @@ fn existing_files_must_be_read_before_overwriting() {
     .unwrap();
     assert!(error("g").contains("have not read all"));
     // A line too long to show in full is not a complete read either.
-    fs::write(dir.path().join("long"), "x".repeat(5000)).unwrap();
+    std::fs::write(dir.path().join("long"), "x".repeat(5000)).unwrap();
     read(json!({"path": "long"}));
     assert!(error("long").contains("have not read all"));
 }

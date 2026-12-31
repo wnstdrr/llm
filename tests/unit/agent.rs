@@ -91,16 +91,7 @@ impl Ui for FakeUi {
 }
 
 fn agent(client: Client, dir: &tempfile::TempDir) -> Agent {
-    let ctx = Context {
-        root: dir.path().canonicalize().unwrap(),
-        max_output: 1000,
-        cancel: Arc::default(),
-        searxng: String::new(),
-        files: Default::default(),
-        outputs: Default::default(),
-        web: Default::default(),
-        terse: Terse::Off,
-    };
+    let ctx = Context::for_test(dir.path());
     Agent::new(client, "m".into(), "sys".into(), ctx)
 }
 

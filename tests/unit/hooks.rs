@@ -1,16 +1,7 @@
 use super::*;
 
 fn context(dir: &tempfile::TempDir) -> Context {
-    Context {
-        root: dir.path().canonicalize().unwrap(),
-        max_output: 1000,
-        cancel: Default::default(),
-        searxng: String::new(),
-        files: Default::default(),
-        outputs: Default::default(),
-        web: Default::default(),
-        terse: Terse::Off,
-    }
+    Context::for_test(dir.path())
 }
 
 #[test]

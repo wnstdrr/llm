@@ -3,16 +3,7 @@ use tempfile::TempDir;
 
 fn setup() -> (TempDir, Context) {
     let dir = tempfile::tempdir().unwrap();
-    let ctx = Context {
-        root: dir.path().canonicalize().unwrap(),
-        max_output: 1000,
-        cancel: Arc::default(),
-        searxng: String::new(),
-        files: Default::default(),
-        outputs: Default::default(),
-        web: Default::default(),
-        terse: Terse::Off,
-    };
+    let ctx = Context::for_test(dir.path());
     (dir, ctx)
 }
 

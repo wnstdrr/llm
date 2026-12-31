@@ -40,6 +40,23 @@ pub struct Context {
     pub terse: Terse,
 }
 
+#[cfg(test)]
+impl Context {
+    /// A context in a temporary workspace, with small limits and nothing turned on.
+    pub fn for_test(root: &Path) -> Self {
+        Self {
+            root: root.canonicalize().unwrap(),
+            max_output: 1000,
+            cancel: Arc::default(),
+            searxng: String::new(),
+            files: Default::default(),
+            outputs: Default::default(),
+            web: Default::default(),
+            terse: Terse::Off,
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Web {
     guides: Guides,

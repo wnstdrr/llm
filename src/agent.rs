@@ -10,13 +10,13 @@ use std::time::{Duration, SystemTime};
 use anyhow::Result;
 use serde_json::{Value, json};
 
-use crate::confidence;
-use crate::files::Undone;
-use crate::hooks::{self, Hooks};
-use crate::ollama::{ChatRequest, Client, FunctionCall, Message, Reply, ToolCall};
-use crate::rules::{Rule, Rules};
-use crate::session::{self, Saved, State};
-use crate::terse::Terse;
+use crate::io::files::Undone;
+use crate::io::hooks::{self, Hooks};
+use crate::model::confidence;
+use crate::model::ollama::{ChatRequest, Client, FunctionCall, Message, Reply, ToolCall};
+use crate::model::rules::{Rule, Rules};
+use crate::model::session::{self, Saved, State};
+use crate::model::terse::Terse;
 use crate::tools::{Context, Tool, clip, is_protected, relative, subject};
 
 const ELIDED: &str = "[old output removed to save context; call the tool again if you need it]";

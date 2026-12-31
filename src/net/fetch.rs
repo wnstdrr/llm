@@ -8,7 +8,7 @@ use anyhow::{Context as _, Result, anyhow, bail};
 use htmd::HtmlToMarkdown;
 use ureq::http::Uri;
 
-use crate::http;
+use crate::net::http;
 use crate::tools::clip;
 
 const MAX_BYTES: u64 = 5 * 1024 * 1024;
@@ -332,5 +332,5 @@ pub fn to_markdown(html: &str) -> Result<String> {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/fetch.rs"]
+#[path = "../../tests/unit/fetch.rs"]
 mod tests;

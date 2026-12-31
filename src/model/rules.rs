@@ -8,7 +8,7 @@ use std::fmt;
 
 use anyhow::{Context, Result, bail};
 
-use crate::fetch;
+use crate::net::fetch;
 
 /// Separates server and tool in the names of MCP tools.
 const MCP: &str = "__";
@@ -303,5 +303,5 @@ fn runs(command: &str, words: &[String]) -> bool {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/rules.rs"]
+#[path = "../../tests/unit/rules.rs"]
 mod tests;

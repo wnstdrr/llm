@@ -13,7 +13,7 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use xxhash_rust::xxh3::xxh3_64;
 
-use crate::ollama::Message;
+use crate::model::ollama::Message;
 
 /// Sessions not used for this long are deleted.
 const KEPT: Duration = Duration::from_secs(30 * 24 * 60 * 60);
@@ -141,5 +141,5 @@ pub fn list(dir: &Path, root: Option<&Path>) -> Vec<Saved> {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/session.rs"]
+#[path = "../../tests/unit/session.rs"]
 mod tests;

@@ -18,10 +18,10 @@ use ignore::WalkBuilder;
 use regex::Regex;
 use serde_json::{Value, json};
 
-use crate::fetch::{self, Guides};
-use crate::files::Files;
-use crate::terse::{Outputs, Terse};
-use crate::{config, git, search};
+use crate::io::files::Files;
+use crate::model::terse::{Outputs, Terse};
+use crate::net::fetch::{self, Guides};
+use crate::{config, io::git, net::search};
 
 const MAX_FILE_BYTES: u64 = 10 * 1024 * 1024;
 /// Per command, to read later as `output:N`.
@@ -689,5 +689,5 @@ pub fn int_arg(args: &Value, name: &str) -> Option<usize> {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/tools.rs"]
+#[path = "../../tests/unit/tools.rs"]
 mod tests;

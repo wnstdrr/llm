@@ -21,9 +21,9 @@ use base64::prelude::BASE64_STANDARD;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use crate::http;
-use crate::schema::{self, HeaderArg};
-use crate::terse::{Terse, compact_json};
+use crate::model::schema::{self, HeaderArg};
+use crate::model::terse::{Terse, compact_json};
+use crate::net::http;
 use crate::tools::{Context, Tool, clip};
 
 const CURRENT: &str = "2026-07-28";

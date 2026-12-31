@@ -20,9 +20,9 @@ use std::time::{Duration, Instant};
 use std::{env, fs};
 
 use llm::agent::{Agent, Decision, Outcome, Ui, system_prompt};
-use llm::ollama::Client;
-use llm::rules::Rule;
-use llm::terse::Terse;
+use llm::model::ollama::Client;
+use llm::model::rules::Rule;
+use llm::model::terse::Terse;
 use llm::tools::Context;
 use regex::RegexBuilder;
 use serde::{Deserialize, Serialize};

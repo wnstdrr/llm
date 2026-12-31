@@ -138,5 +138,5 @@ fn hash(content: &[u8]) -> u64 {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/files.rs"]
+#[path = "../../tests/unit/files.rs"]
 mod tests;

@@ -6,11 +6,11 @@ use std::hint::black_box;
 use std::time::Duration;
 
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
-use llm::confidence;
-use llm::ollama::{Message, ToolCall};
-use llm::rules::Rules;
-use llm::schema::simplify;
-use llm::terse::{Outputs, Terse, compact_json};
+use llm::model::confidence;
+use llm::model::ollama::{Message, ToolCall};
+use llm::model::rules::Rules;
+use llm::model::schema::simplify;
+use llm::model::terse::{Outputs, Terse, compact_json};
 use serde_json::json;
 
 fn text(c: &mut Criterion) {
@@ -35,7 +35,7 @@ fn text(c: &mut Criterion) {
 fn web_page(c: &mut Criterion) {
     let page = common::web_page();
     c.bench_function("html_to_markdown", |b| {
-        b.iter(|| llm::fetch::to_markdown(black_box(&page)))
+        b.iter(|| llm::net::fetch::to_markdown(black_box(&page)))
     });
 }
 

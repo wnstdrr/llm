@@ -11,7 +11,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::http;
+use crate::net::http;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Message {
@@ -327,5 +327,5 @@ fn normalize_host(host: &str) -> String {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/ollama.rs"]
+#[path = "../../tests/unit/ollama.rs"]
 mod tests;

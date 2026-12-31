@@ -230,5 +230,5 @@ pub fn compact_json(text: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/terse.rs"]
+#[path = "../../tests/unit/terse.rs"]
 mod tests;

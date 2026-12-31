@@ -175,5 +175,5 @@ fn find_header_args(
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/schema.rs"]
+#[path = "../../tests/unit/schema.rs"]
 mod tests;

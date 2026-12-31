@@ -11,10 +11,10 @@ use rustyline::{Behavior, Config, DefaultEditor};
 use serde_json::Value;
 
 use llm::agent::{Agent, Decision, Outcome, Ui, system_prompt};
-use llm::ollama::Client;
-use llm::rules::{Rule, Rules};
-use llm::terse::Terse;
-use llm::{config, hooks, mcp, session, tools};
+use llm::model::ollama::Client;
+use llm::model::rules::{Rule, Rules};
+use llm::model::terse::Terse;
+use llm::{config, io::hooks, mcp, model::session, tools};
 
 const HELP: &str = "\
 /model [name]  show installed models, or switch to one

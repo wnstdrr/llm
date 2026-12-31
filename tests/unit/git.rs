@@ -1,5 +1,5 @@
 use super::*;
-use crate::terse::Terse;
+use crate::model::terse::Terse;
 use std::fs;
 use std::sync::Arc;
 use tempfile::TempDir;

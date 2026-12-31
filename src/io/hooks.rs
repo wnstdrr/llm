@@ -10,7 +10,7 @@ use anyhow::{Context as _, Result, bail};
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::Deserialize;
 
-use crate::terse::Terse;
+use crate::model::terse::Terse;
 use crate::tools::{Context, run_command, walk};
 
 const TIMEOUT: Duration = Duration::from_secs(600);
@@ -128,5 +128,5 @@ pub fn changed_since(root: &Path, time: SystemTime) -> bool {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/hooks.rs"]
+#[path = "../../tests/unit/hooks.rs"]
 mod tests;

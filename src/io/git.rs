@@ -367,5 +367,5 @@ fn line_range(lines: &str) -> Result<String> {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/git.rs"]
+#[path = "../../tests/unit/git.rs"]
 mod tests;

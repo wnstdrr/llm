@@ -13,7 +13,7 @@ use std::sync::atomic::AtomicBool;
 
 use serde_json::{Value, json};
 
-use crate::ollama::{ChatRequest, Client, Message, ToolCall};
+use crate::model::ollama::{ChatRequest, Client, Message, ToolCall};
 use crate::tools::clip;
 
 const SYSTEM: &str = "You check the actions of an assistant that works on the user's computer. \
@@ -362,5 +362,5 @@ fn describe(call: &ToolCall) -> String {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/confidence.rs"]
+#[path = "../../tests/unit/confidence.rs"]
 mod tests;

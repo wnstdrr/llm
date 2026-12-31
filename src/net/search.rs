@@ -7,7 +7,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::http;
+use crate::net::http;
 
 #[derive(Default, Deserialize)]
 #[serde(default)]
@@ -103,5 +103,5 @@ fn squeeze(text: &str) -> String {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/search.rs"]
+#[path = "../../tests/unit/search.rs"]
 mod tests;

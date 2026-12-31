@@ -9,8 +9,8 @@ use std::path::PathBuf;
 use std::time::Instant;
 use std::{env, fs};
 
-use llm::confidence;
-use llm::ollama::{Client, Message, ToolCall};
+use llm::model::confidence;
+use llm::model::ollama::{Client, Message, ToolCall};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 

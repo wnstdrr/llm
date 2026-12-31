@@ -11,11 +11,11 @@ use std::sync::Arc;
 use std::thread;
 
 use llm::agent::{Agent, Decision, Outcome, SUMMARIZE, Ui, system_prompt};
-use llm::fetch::to_markdown;
-use llm::ollama::Client;
-use llm::rules::Rule;
-use llm::schema;
-use llm::terse::{Terse, compact_json};
+use llm::model::ollama::Client;
+use llm::model::rules::Rule;
+use llm::model::schema;
+use llm::model::terse::{Terse, compact_json};
+use llm::net::fetch::to_markdown;
 use llm::tools::{self, Context};
 use serde_json::{Value, json};
 use tempfile::TempDir;

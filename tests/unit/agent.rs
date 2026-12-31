@@ -226,6 +226,26 @@ fn reports_errors_and_recovers() {
 }
 
 #[test]
+fn asks_again_after_a_garbled_tool_call() {
+    let dir = tempfile::tempdir().unwrap();
+    let thought = json!({"message": {"role": "assistant", "thinking": "hmm"}});
+    let error = "XML syntax error on line 3: element <function> closed by </parameter>";
+    let garbled = || (200, format!("{thought}\n{}\n", json!({"error": error})));
+    let mut responses = vec![calls("list_files", json!({})), garbled(), says("done")];
+    responses.extend((0..=NUDGES).map(|_| garbled()));
+    let (client, requests) = mock(responses);
+    let mut agent = agent(client, &dir);
+    let mut ui = FakeUi::default();
+    assert_eq!(agent.run("go", &mut ui).unwrap(), Outcome::Done);
+    assert_eq!(ui.text, "done");
+    let sent = requests.lock().unwrap().clone();
+    assert_eq!(sent[1]["messages"], sent[2]["messages"]);
+    // It does not try forever.
+    let error = agent.run("again", &mut ui).unwrap_err().to_string();
+    assert!(error.contains("XML syntax error"), "{error}");
+}
+
+#[test]
 fn shows_only_the_final_answer() {
     let dir = tempfile::tempdir().unwrap();
     let aside =

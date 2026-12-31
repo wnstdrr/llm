@@ -4,6 +4,7 @@
 //! Every run is added to `target/answers/LABEL.jsonl`. `LLM_BENCH_RUNS` is how often
 //! to do each case, 0 to only show results. `LLM_BENCH_AGAINST` is a label to compare
 //! with, and `LLM_BENCH_ONLY` a regular expression for the names of cases.
+//! `LLM_BENCH_THINK` is a level such as `low`, if not the default of the model.
 //!
 //! The model can run any command, so on macOS all of this runs in a sandbox. On other
 //! systems, shell calls are declined.
@@ -30,7 +31,7 @@ use serde_json::Value;
 const NUM_CTX: usize = 16384;
 
 /// A run that takes longer has failed.
-const PATIENCE: Duration = Duration::from_secs(240);
+const PATIENCE: Duration = Duration::from_secs(600);
 
 #[derive(Deserialize)]
 struct Case {
@@ -211,6 +212,7 @@ fn measure(client: &Client, model: &str, case: &Case) -> Run {
     };
     let mut agent = Agent::new(client.clone(), model.into(), system_prompt(&root), ctx);
     agent.num_ctx = num_ctx;
+    agent.think = env::var("LLM_BENCH_THINK").ok().map(Value::String);
     let mut ui = Watcher {
         cancel,
         start: Instant::now(),

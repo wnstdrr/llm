@@ -53,7 +53,7 @@ const NOT_CHANGED: &str = "[Your answer changed nothing, so the check still fail
 const NO_ROOM: &str = "[not run: the context is nearly full. Look at the results above first, \
     then make this call again]";
 
-/// How often in a row to prompt a model that says nothing.
+/// How often in a row to prompt a model that says nothing, or only garbled calls.
 const NUDGES: usize = 2;
 
 pub enum Decision {
@@ -309,6 +309,11 @@ impl Agent {
             ui.end_waiting();
             let mut reply = match reply {
                 Ok(reply) => reply,
+                // The model garbled a tool call, so Ollama gave up on the reply.
+                Err(e) if nudges < NUDGES && e.to_string().contains("XML syntax error") => {
+                    nudges += 1;
+                    continue;
+                }
                 Err(e) => {
                     // Nothing happened yet, so the user can simply retry.
                     if !started {
